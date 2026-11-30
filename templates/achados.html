@@ -1,0 +1,352 @@
+{% extends "base.html" %}
+
+{% block title %}Achados & Perdidos - Garagem & Frota{% endblock %}
+{% block page_breadcrumb %}Achados & Perdidos{% endblock %}
+
+{% block extra_head %}
+<style>
+  .achados-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  
+  .achados-kpi-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 16px 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .achados-kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 14px rgba(0,0,0,0.07);
+  }
+  
+  .achados-kpi-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+  .icon-box-blue { background: #e0f2fe; color: #0284c7; }
+  .icon-box-green { background: #dcfce7; color: #16a34a; }
+  .icon-box-amber { background: #fef3c7; color: #d97706; }
+  .icon-box-purple { background: #f3e8ff; color: #7c3aed; }
+
+  .achados-kpi-val {
+    font-size: 24px;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.1;
+  }
+  .achados-kpi-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #64748b;
+    margin-top: 3px;
+  }
+
+  .badge-custodia {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .badge-disponivel {
+    background: #dcfce7;
+    color: #15803d;
+    border: 1px solid #86efac;
+  }
+  .badge-entregue {
+    background: #f1f5f9;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+  }
+
+  .table-achados th {
+    background: #f8fafc;
+    color: #475569;
+    font-size: 11.5px;
+    text-transform: uppercase;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    padding: 12px 14px;
+  }
+  .table-achados td {
+    padding: 12px 14px;
+    vertical-align: middle;
+    font-size: 13px;
+    border-bottom: 1px solid #f1f5f9;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow"><i class="fa-solid fa-box-open me-1"></i> GUARITA & CUSTÓDIA DE BENS DO MUNÍCIPE</div>
+    <h1 style="font-size: 22px; font-weight: 800; color: #0f172a; margin: 4px 0;">Achados & Perdidos Operacional</h1>
+    <p style="color: #64748b; font-size: 13px; margin: 0;">Registro de bens encontrados nos veículos da frota municipal de Itaquaquecetuba e protocolo de devolução aos passageiros.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <button class="btn btn-primary btn-sm px-3" data-bs-toggle="modal" data-bs-target="#modalNovoAchado">
+      <i class="fa-solid fa-plus me-1"></i> Registrar Item Encontrado
+    </button>
+  </div>
+</div>
+
+<!-- KPIs OPERACIONAIS -->
+<div class="achados-kpi-grid">
+  <div class="achados-kpi-card">
+    <div class="achados-kpi-icon icon-box-blue">
+      <i class="fa-solid fa-boxes-stacked"></i>
+    </div>
+    <div>
+      <div class="achados-kpi-val">{{ kpis.total }}</div>
+      <div class="achados-kpi-label">Total de Registros</div>
+    </div>
+  </div>
+
+  <div class="achados-kpi-card">
+    <div class="achados-kpi-icon icon-box-amber">
+      <i class="fa-solid fa-hand-holding-hand"></i>
+    </div>
+    <div>
+      <div class="achados-kpi-val" style="color: #d97706;">{{ kpis.disponiveis }}</div>
+      <div class="achados-kpi-label">Aguardando Retirada</div>
+    </div>
+  </div>
+
+  <div class="achados-kpi-card">
+    <div class="achados-kpi-icon icon-box-green">
+      <i class="fa-solid fa-circle-check"></i>
+    </div>
+    <div>
+      <div class="achados-kpi-val" style="color: #16a34a;">{{ kpis.entregues }}</div>
+      <div class="achados-kpi-label">Devolvidos ao Titular</div>
+    </div>
+  </div>
+
+  <div class="achados-kpi-card">
+    <div class="achados-kpi-icon icon-box-purple">
+      <i class="fa-solid fa-id-card"></i>
+    </div>
+    <div>
+      <div class="achados-kpi-val" style="color: #7c3aed;">{{ kpis.documentos }}</div>
+      <div class="achados-kpi-label">Documentos & Valores</div>
+    </div>
+  </div>
+</div>
+
+<!-- TABELA DE ITENS -->
+<div class="card border-0 shadow-sm" style="border-radius: 10px;">
+  <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+    <div class="d-flex align-items-center gap-2">
+      <i class="fa-solid fa-list-check text-primary"></i>
+      <strong style="font-size: 14px; color: #0f172a;">Relação de Itens em Custódia</strong>
+    </div>
+    <div class="text-muted small">
+      Local Padrão: <strong>Portaria / Guarita Central - Garagem Itaquá</strong>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-achados mb-0">
+      <thead>
+        <tr>
+          <th>Protocolo</th>
+          <th>Data / Hora</th>
+          <th>Descrição do Item</th>
+          <th>Categoria</th>
+          <th>Veículo / Linha</th>
+          <th>Local Custódia</th>
+          <th>Status</th>
+          <th class="text-end">Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in itens %}
+        <tr>
+          <td>
+            <strong class="text-primary font-monospace">{{ item.protocolo }}</strong>
+          </td>
+          <td>
+            <div style="font-size: 12.5px; font-weight: 600; color: #334155;">{{ item.data_encontrado }}</div>
+            <div style="font-size: 11px; color: #94a3b8;">Por: {{ item.encontrado_por }}</div>
+          </td>
+          <td style="max-width: 300px;">
+            <div style="font-weight: 600; color: #0f172a;">{{ item.item_descricao }}</div>
+            {% if item.observacoes %}
+            <small class="text-muted d-block text-truncate" style="max-width: 280px;" title="{{ item.observacoes }}">
+              <i class="fa-solid fa-circle-info me-1"></i>{{ item.observacoes }}
+            </small>
+            {% endif %}
+          </td>
+          <td>
+            <span class="badge bg-light text-dark border">{{ item.categoria }}</span>
+          </td>
+          <td>
+            <div style="font-weight: 600; color: #1e293b;"><i class="fa-solid fa-bus text-muted me-1"></i>{{ item.prefixo_veiculo }}</div>
+            <div style="font-size: 11px; color: #64748b;">{{ item.linha }}</div>
+          </td>
+          <td>
+            <small class="text-muted"><i class="fa-solid fa-location-dot me-1 text-danger"></i>{{ item.local_custodia }}</small>
+          </td>
+          <td>
+            {% if item.status == 'Disponível para Retirada' %}
+            <span class="badge-custodia badge-disponivel">
+              <i class="fa-solid fa-clock"></i> Disponível
+            </span>
+            {% else %}
+            <span class="badge-custodia badge-entregue">
+              <i class="fa-solid fa-circle-check text-success"></i> Entregue
+            </span>
+            <div style="font-size: 10px; color: #64748b; margin-top: 2px;">
+              Doc: {{ item.titular_documento or 'RG Registrado' }}
+            </div>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            {% if item.status == 'Disponível para Retirada' %}
+            <button class="btn btn-outline-success btn-sm" onclick="abrirEntrega('{{ item.id }}', '{{ item.protocolo }}', '{{ item.item_descricao }}')">
+              <i class="fa-solid fa-hand-holding-hand me-1"></i> Entregar
+            </button>
+            {% else %}
+            <span class="text-muted small"><i class="fa-solid fa-lock me-1"></i>Finalizado</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="8" class="text-center py-4 text-muted">
+            <i class="fa-regular fa-folder-open d-block mb-2" style="font-size: 24px;"></i>
+            Nenhum item registrado no momento.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- MODAL: REGISTRAR NOVO ITEM ENCONTRADO -->
+<div class="modal fade" id="modalNovoAchado" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <form action="{{ url_for('achados_novo') }}" method="POST">
+        <div class="modal-header bg-primary text-white">
+          <h5 class="modal-title fs-6 fw-bold"><i class="fa-solid fa-box-open me-2"></i>Registrar Objeto / Valor Encontrado</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-bold">Categoria do Item</label>
+              <select name="categoria" class="form-select" required>
+                <option value="Documentos & Valores">Documentos & Valores (CNH, RG, Cartões, Dinheiro)</option>
+                <option value="Eletrônicos">Eletrônicos (Celular, Fone, Tablet)</option>
+                <option value="Material Escolar / Mochila">Material Escolar / Mochila</option>
+                <option value="Vestuário & Acessórios">Vestuário & Acessórios (Casaco, Óculos, Guarda-chuva)</option>
+                <option value="Chaves">Chaves / Molhos</option>
+                <option value="Outros">Outros Itens</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-bold">Prefixo do Veículo</label>
+              <input type="text" name="prefixo_veiculo" class="form-control" placeholder="Ex: Carro 5014" required>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-bold">Linha Operacional</label>
+              <input type="text" name="linha" class="form-control" placeholder="Ex: Linha 801 - Term. Central x Sul" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-bold">Encontrado por (Nome / Função)</label>
+              <input type="text" name="encontrado_por" class="form-control" placeholder="Ex: Motorista Carlos Silva ou Fiscal Garagem" required>
+            </div>
+
+            <div class="col-12">
+              <label class="form-label small fw-bold">Descrição Completa do Item</label>
+              <textarea name="item_descricao" class="form-control" rows="2" placeholder="Descreva cor, marca, marcas de uso, conteúdo visível..." required></textarea>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-bold">Local de Custódia / Armazenamento</label>
+              <input type="text" name="local_custodia" class="form-control" value="Portaria / Guarita Central" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-bold">Observações / Detalhes de Segurança</label>
+              <input type="text" name="observacoes" class="form-control" placeholder="Ex: Guardado no armário seguro 2">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary btn-sm px-3 fw-bold">Salvar Item em Custódia</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: ENTREGAR AO TITULAR -->
+<div class="modal fade" id="modalEntregar" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form id="formEntrega" method="POST">
+        <div class="modal-header bg-success text-white">
+          <h5 class="modal-title fs-6 fw-bold"><i class="fa-solid fa-hand-holding-hand me-2"></i>Termo de Devolução ao Titular</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <div class="alert alert-info py-2 px-3 small mb-3">
+            <strong>Item:</strong> <span id="modalItemDesc"></span><br>
+            <strong>Protocolo:</strong> <span id="modalItemProt"></span>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-bold">Nome Completo do Retirante / Titular</label>
+            <input type="text" name="titular_nome" class="form-control" required placeholder="Nome do passageiro">
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-bold">Documento de Identificação (RG / CPF)</label>
+            <input type="text" name="titular_documento" class="form-control" required placeholder="Ex: RG 12.345.678-9 SSP/SP">
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-bold">Responsável pela Liberação (Operador)</label>
+            <input type="text" name="entregue_por" class="form-control" value="{{ session.get('usuario', 'Portaria Central') }}" required>
+          </div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Fechar</button>
+          <button type="submit" class="btn btn-success btn-sm px-3 fw-bold">Confirmar Devolução e Baixar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+function abrirEntrega(id, protocolo, desc) {
+  document.getElementById('modalItemDesc').textContent = desc;
+  document.getElementById('modalItemProt').textContent = protocolo;
+  document.getElementById('formEntrega').action = '/achados/entregar/' + id;
+  new bootstrap.Modal(document.getElementById('modalEntregar')).show();
+}
+</script>
+{% endblock %}

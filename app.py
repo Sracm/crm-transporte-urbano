@@ -11,7 +11,8 @@ import sqlite3
 import calendar
 import urllib.parse
 from datetime import datetime, timedelta
-from flask import Flask, render_template, request, jsonify, redirect, url_for, send_from_directory, session
+import random
+from flask import Flask, render_template, request, jsonify, redirect, url_for, send_from_directory, session, flash
 
 app = Flask(__name__)
 app.config["TEMPLATES_AUTO_RELOAD"] = True
@@ -28,7 +29,7 @@ def get_user_access_policy(user):
         return {
             "is_admin": True,
             "default_route": "dashboard",
-            "allowed_routes": ["*", "dashboard", "chamados", "ponto", "cco", "telemetria", "oficina", "portaria", "financeiro", "colaboradores", "emails"]
+            "allowed_routes": ["*", "dashboard", "chamados", "ponto", "cco", "telemetria", "oficina", "portaria", "financeiro", "colaboradores", "emails", "sac", "sinistros", "achados"]
         }
         
     # 2. GERENTE OPERACIONAL / GERENTE EXECUTIVO / FROTA CCO
@@ -36,7 +37,7 @@ def get_user_access_policy(user):
         return {
             "is_admin": False,
             "default_route": "cco_view",
-            "allowed_routes": ["cco", "telemetria", "chamados", "oficina", "portaria", "colaboradores"]
+            "allowed_routes": ["cco", "telemetria", "chamados", "oficina", "portaria", "colaboradores", "sac", "sinistros", "achados"]
         }
 
     # 3. GERENTE ADM
@@ -44,7 +45,7 @@ def get_user_access_policy(user):
         return {
             "is_admin": False,
             "default_route": "dashboard",
-            "allowed_routes": ["dashboard", "chamados", "financeiro", "colaboradores", "ponto"]
+            "allowed_routes": ["dashboard", "chamados", "financeiro", "colaboradores", "ponto", "sac", "sinistros", "achados"]
         }
         
     # 4. OFICINA & MANUTENÇÃO (BOX)
@@ -52,7 +53,7 @@ def get_user_access_policy(user):
         return {
             "is_admin": False,
             "default_route": "chamados_view",
-            "allowed_routes": ["oficina", "telemetria", "chamados"]
+            "allowed_routes": ["oficina", "telemetria", "chamados", "sinistros"]
         }
         
     # 5. DHO & TREINAMENTO
@@ -60,7 +61,7 @@ def get_user_access_policy(user):
         return {
             "is_admin": False,
             "default_route": "ponto_view",
-            "allowed_routes": ["ponto", "colaboradores", "chamados"]
+            "allowed_routes": ["ponto", "colaboradores", "chamados", "sac"]
         }
         
     # 6. GARAGEM (PÁTIO & PORTARIA)
@@ -68,7 +69,7 @@ def get_user_access_policy(user):
         return {
             "is_admin": False,
             "default_route": "portaria_view",
-            "allowed_routes": ["portaria", "cco", "chamados"]
+            "allowed_routes": ["portaria", "cco", "chamados", "achados", "sinistros"]
         }
         
     # 7. FINANCEIRO
@@ -83,7 +84,7 @@ def get_user_access_policy(user):
     return {
         "is_admin": False,
         "default_route": "dashboard",
-        "allowed_routes": ["dashboard", "chamados"]
+        "allowed_routes": ["dashboard", "chamados", "sac", "achados"]
     }
 
 def user_can_approve_os(sess):
@@ -157,6 +158,12 @@ def require_login():
             section = "colaboradores"
         elif path.startswith("/emails"):
             section = "emails"
+        elif path.startswith("/sac"):
+            section = "sac"
+        elif path.startswith("/sinistros"):
+            section = "sinistros"
+        elif path.startswith("/achados"):
+            section = "achados"
             
         allowed = session.get("allowed_routes", [])
         if section and "*" not in allowed and section not in allowed:
@@ -635,6 +642,7 @@ def inject_global_metrics():
         "is_admin": session.get("is_admin", False),
         "allowed_routes": session.get("allowed_routes", [])
     }
+    pode_aprov = user_can_approve_os(session)
     try:
         conn = get_db()
         cursor = conn.cursor()
@@ -642,17 +650,32 @@ def inject_global_metrics():
         chamados_count = cursor.fetchone()[0]
         cursor.execute("SELECT COUNT(*) FROM oficina_ordens_servico WHERE status != 'Concluído / Liberado'")
         carros_oficina = cursor.fetchone()[0]
+        
+        cursor.execute("SELECT COUNT(*) FROM sac_manifestacoes WHERE status LIKE 'Pendente%'")
+        sac_pend = cursor.fetchone()[0]
+        cursor.execute("SELECT COUNT(*) FROM sinistros_ocorrencias WHERE status_aprovacao LIKE 'Aguardando%'")
+        sin_pend = cursor.fetchone()[0]
+        cursor.execute("SELECT COUNT(*) FROM achados_perdidos WHERE status = 'Disponível para Retirada'")
+        ach_disp = cursor.fetchone()[0]
         conn.close()
         return {
             'current_user': current_user,
+            'pode_aprovar': pode_aprov,
             'chamados_abertos': chamados_count,
-            'carros_manutencao_count': carros_oficina
+            'carros_manutencao_count': carros_oficina,
+            'sac_pendentes_count': sac_pend,
+            'sinistros_pendentes_count': sin_pend,
+            'achados_disponiveis_count': ach_disp
         }
     except Exception:
         return {
             'current_user': current_user,
+            'pode_aprovar': pode_aprov,
             'chamados_abertos': 9,
-            'carros_manutencao_count': 13
+            'carros_manutencao_count': 13,
+            'sac_pendentes_count': 2,
+            'sinistros_pendentes_count': 1,
+            'achados_disponiveis_count': 2
         }
 
 # ==================== ROTAS DE AUTENTICAÇÃO ====================
@@ -2408,6 +2431,276 @@ def api_transito_clima():
             "headway_medio": 5.2
         }
     })
+
+
+
+# ==============================================================================
+# MÓDULOS OPERACIONAIS DE CONCESSÃO: SAC, SINISTROS E ACHADOS & PERDIDOS
+# ==============================================================================
+
+# --- SAC DO MUNÍCIPE & OUVIDORIA 156 ---
+@app.route("/sac")
+def sac_view():
+    pode_aprovar = user_can_approve_os(session)
+    conn = get_db()
+    c = conn.cursor()
+    
+    # KPIs
+    c.execute("SELECT COUNT(*) FROM sac_manifestacoes")
+    total = c.fetchone()[0] or 0
+    c.execute("SELECT COUNT(*) FROM sac_manifestacoes WHERE status LIKE 'Pendente%'")
+    pendentes = c.fetchone()[0] or 0
+    c.execute("SELECT COUNT(*) FROM sac_manifestacoes WHERE status LIKE 'Procedente%'")
+    procedentes = c.fetchone()[0] or 0
+    c.execute("SELECT COUNT(*) FROM sac_manifestacoes WHERE status LIKE 'Justificada%'")
+    justificadas = c.fetchone()[0] or 0
+    c.execute("SELECT COUNT(*) FROM sac_manifestacoes WHERE status LIKE 'Elogio%'")
+    elogios = c.fetchone()[0] or 0
+    
+    kpis = {
+        "total": total,
+        "pendentes": pendentes,
+        "procedentes": procedentes,
+        "justificadas": justificadas,
+        "elogios": elogios
+    }
+    
+    filtro_status = request.args.get("status")
+    if filtro_status:
+        c.execute("SELECT * FROM sac_manifestacoes WHERE status = ? ORDER BY id DESC", (filtro_status,))
+    else:
+        c.execute("SELECT * FROM sac_manifestacoes ORDER BY id DESC")
+    manifestacoes = [dict(r) for r in c.fetchall()]
+    conn.close()
+    
+    return render_template("sac.html", kpis=kpis, manifestacoes=manifestacoes, pode_aprovar=pode_aprovar, filtro_status=filtro_status)
+
+@app.route("/sac/novo", methods=["POST"])
+def sac_novo():
+    nome = request.form.get("municipe_nome", "").strip()
+    telefone = request.form.get("municipe_telefone", "").strip()
+    tipo = request.form.get("tipo_ocorrencia", "").strip()
+    linha = request.form.get("linha", "").strip()
+    prefixo = request.form.get("prefixo_veiculo", "").strip()
+    motorista = request.form.get("motorista_nome", "").strip()
+    data_fato = request.form.get("data_fato", "").strip() or datetime.now().strftime("%Y-%m-%d")
+    hora_fato = request.form.get("hora_fato", "").strip() or datetime.now().strftime("%H:%M")
+    local = request.form.get("local_ponto", "").strip()
+    relato = request.form.get("relato", "").strip()
+    origem = request.form.get("origem", "SAC Garagem / Presencial").strip()
+    
+    now = datetime.now()
+    protocolo = f"SAC-{now.strftime('%Y%m%d')}-{random.randint(1000, 9999)}"
+    data_reg = now.strftime("%Y-%m-%d %H:%M")
+    
+    conn = get_db()
+    c = conn.cursor()
+    c.execute("""
+        INSERT INTO sac_manifestacoes 
+        (protocolo, data_registro, origem, municipe_nome, municipe_telefone, tipo_ocorrencia, linha, prefixo_veiculo, motorista_nome, data_fato, hora_fato, local_ponto, relato, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pendente Parecer Operacional')
+    """, (protocolo, data_reg, origem, nome, telefone, tipo, linha, prefixo, motorista, data_fato, hora_fato, local, relato))
+    conn.commit()
+    conn.close()
+    
+    flash(f"Manifestação {protocolo} registrada com sucesso. Aguardando parecer do Gerente Operacional.", "success")
+    return redirect(url_for("sac_view"))
+
+@app.route("/sac/parecer/<int:sac_id>", methods=["POST"])
+def sac_parecer(sac_id):
+    if not user_can_approve_os(session):
+        flash("Acesso restrito: Apenas a Gerência Operacional ou Diretoria podem emitir parecer conclusivo no SAC.", "danger")
+        return redirect(url_for("sac_view"))
+        
+    status = request.form.get("status", "Concluído / Justificada")
+    parecer = request.form.get("parecer_gestor", "").strip()
+    acao = request.form.get("acao_tomada", "").strip()
+    gestor = session.get("user_name", "Gerência Operacional")
+    data_parecer = datetime.now().strftime("%Y-%m-%d %H:%M")
+    
+    conn = get_db()
+    c = conn.cursor()
+    c.execute("""
+        UPDATE sac_manifestacoes
+        SET status = ?, parecer_gestor = ?, gestor_aprovador = ?, data_parecer = ?, acao_tomada = ?
+        WHERE id = ?
+    """, (status, parecer, gestor, data_parecer, acao, sac_id))
+    conn.commit()
+    conn.close()
+    
+    flash(f"Parecer operacional do chamado #{sac_id} registrado com sucesso por {gestor}.", "success")
+    return redirect(url_for("sac_view"))
+
+
+# --- SINISTROS, COLISÕES & B.O. ---
+@app.route("/sinistros")
+def sinistros_view():
+    pode_aprovar = user_can_approve_os(session)
+    conn = get_db()
+    c = conn.cursor()
+    
+    c.execute("SELECT COUNT(*) FROM sinistros_ocorrencias")
+    total = c.fetchone()[0] or 0
+    c.execute("SELECT COUNT(*) FROM sinistros_ocorrencias WHERE status_aprovacao LIKE 'Aguardando%'")
+    pendentes = c.fetchone()[0] or 0
+    c.execute("SELECT COUNT(*) FROM sinistros_ocorrencias WHERE status_aprovacao LIKE 'Aprovado%'")
+    aprovados = c.fetchone()[0] or 0
+    c.execute("SELECT COUNT(*) FROM sinistros_ocorrencias WHERE houve_vitimas = 'Sim'")
+    vitimas = c.fetchone()[0] or 0
+    c.execute("SELECT SUM(custo_estimado) FROM sinistros_ocorrencias")
+    custo_total = c.fetchone()[0] or 0.0
+    
+    kpis = {
+        "total": total,
+        "pendentes": pendentes,
+        "aprovados": aprovados,
+        "vitimas": vitimas,
+        "custo_total": custo_total
+    }
+    
+    c.execute("SELECT * FROM sinistros_ocorrencias ORDER BY id DESC")
+    sinistros = [dict(r) for r in c.fetchall()]
+    conn.close()
+    
+    return render_template("sinistros.html", kpis=kpis, sinistros=sinistros, pode_aprovar=pode_aprovar)
+
+@app.route("/sinistros/novo", methods=["POST"])
+def sinistros_novo():
+    data_sin = request.form.get("data_sinistro", "").strip() or datetime.now().strftime("%Y-%m-%d")
+    hora_sin = request.form.get("hora_sinistro", "").strip() or datetime.now().strftime("%H:%M")
+    prefixo = request.form.get("prefixo_veiculo", "").strip()
+    placa = request.form.get("placa", "").strip()
+    linha = request.form.get("linha", "").strip()
+    motorista = request.form.get("motorista_nome", "").strip()
+    local = request.form.get("local_acidente", "").strip()
+    tipo = request.form.get("tipo_acidente", "").strip()
+    gravidade = request.form.get("gravidade", "Leve").strip()
+    vitimas = request.form.get("houve_vitimas", "Não").strip()
+    bo = request.form.get("bo_policial", "").strip()
+    terceiro = request.form.get("dados_terceiro", "").strip()
+    relato = request.form.get("relato_fato", "").strip()
+    try:
+        custo = float(request.form.get("custo_estimado", 0).replace(".", "").replace(",", "."))
+    except Exception:
+        custo = 0.0
+        
+    now = datetime.now()
+    protocolo = f"SIN-{now.strftime('%Y%m%d')}-{random.randint(1000, 9999)}"
+    
+    conn = get_db()
+    c = conn.cursor()
+    c.execute("""
+        INSERT INTO sinistros_ocorrencias
+        (protocolo, data_sinistro, hora_sinistro, prefixo_veiculo, placa, linha, motorista_nome, local_acidente, tipo_acidente, gravidade, houve_vitimas, bo_policial, dados_terceiro, relato_fato, custo_estimado, status_aprovacao)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Aguardando Avaliação Gestão')
+    """, (protocolo, data_sin, hora_sin, prefixo, placa, linha, motorista, local, tipo, gravidade, vitimas, bo, terceiro, relato, custo))
+    conn.commit()
+    conn.close()
+    
+    flash(f"Sinistro {protocolo} cadastrado com sucesso. Encaminhado para perícia e aprovação da Diretoria.", "success")
+    return redirect(url_for("sinistros_view"))
+
+@app.route("/sinistros/avaliar/<int:sin_id>", methods=["POST"])
+def sinistros_avaliar(sin_id):
+    if not user_can_approve_os(session):
+        flash("Acesso restrito: Apenas a Diretoria ou Gerência Operacional podem homologar e autorizar sinistros.", "danger")
+        return redirect(url_for("sinistros_view"))
+        
+    status = request.form.get("status_aprovacao", "Aprovado Reparo Oficina")
+    parecer = request.form.get("parecer_diretoria", "").strip()
+    decisao = request.form.get("decisao_juridico", "Sem ação regressiva").strip()
+    abrir_oficina = request.form.get("os_funilaria_aberta", "Sim").strip()
+    gestor = session.get("user_name", "Diretoria de Operações")
+    data_aprov = datetime.now().strftime("%Y-%m-%d %H:%M")
+    
+    conn = get_db()
+    c = conn.cursor()
+    c.execute("""
+        UPDATE sinistros_ocorrencias
+        SET status_aprovacao = ?, parecer_diretoria = ?, gestor_aprovador = ?, data_aprovacao = ?, decisao_juridico = ?, os_funilaria_aberta = ?
+        WHERE id = ?
+    """, (status, parecer, gestor, data_aprov, decisao, abrir_oficina, sin_id))
+    conn.commit()
+    conn.close()
+    
+    flash(f"Avaliação técnica do sinistro #{sin_id} homologada com sucesso por {gestor}.", "success")
+    return redirect(url_for("sinistros_view"))
+
+
+# --- ACHADOS & PERDIDOS OPERACIONAL ---
+@app.route("/achados")
+def achados_view():
+    conn = get_db()
+    c = conn.cursor()
+    
+    c.execute("SELECT COUNT(*) FROM achados_perdidos")
+    total = c.fetchone()[0] or 0
+    c.execute("SELECT COUNT(*) FROM achados_perdidos WHERE status = 'Disponível para Retirada'")
+    disponiveis = c.fetchone()[0] or 0
+    c.execute("SELECT COUNT(*) FROM achados_perdidos WHERE status = 'Devolvido ao Titular'")
+    entregues = c.fetchone()[0] or 0
+    c.execute("SELECT COUNT(*) FROM achados_perdidos WHERE categoria = 'Documentos & Valores'")
+    documentos = c.fetchone()[0] or 0
+    
+    kpis = {
+        "total": total,
+        "disponiveis": disponiveis,
+        "entregues": entregues,
+        "documentos": documentos
+    }
+    
+    c.execute("SELECT * FROM achados_perdidos ORDER BY id DESC")
+    itens = [dict(r) for r in c.fetchall()]
+    conn.close()
+    
+    return render_template("achados.html", kpis=kpis, itens=itens)
+
+@app.route("/achados/novo", methods=["POST"])
+def achados_novo():
+    cat = request.form.get("categoria", "Outros").strip()
+    prefixo = request.form.get("prefixo_veiculo", "").strip()
+    linha = request.form.get("linha", "").strip()
+    encontrado_por = request.form.get("encontrado_por", "").strip()
+    desc = request.form.get("item_descricao", "").strip()
+    local = request.form.get("local_custodia", "Portaria / Guarita Central").strip()
+    obs = request.form.get("observacoes", "").strip()
+    
+    now = datetime.now()
+    protocolo = f"ACH-{now.strftime('%Y')}-{random.randint(1000, 9999)}"
+    data_encontrado = now.strftime("%Y-%m-%d %H:%M")
+    
+    conn = get_db()
+    c = conn.cursor()
+    c.execute("""
+        INSERT INTO achados_perdidos
+        (protocolo, data_encontrado, item_descricao, categoria, linha, prefixo_veiculo, encontrado_por, local_custodia, status, observacoes)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Disponível para Retirada', ?)
+    """, (protocolo, data_encontrado, desc, cat, linha, prefixo, encontrado_por, local, obs))
+    conn.commit()
+    conn.close()
+    
+    flash(f"Item {protocolo} cadastrado e colocado sob custódia na Guarita.", "success")
+    return redirect(url_for("achados_view"))
+
+@app.route("/achados/entregar/<int:achado_id>", methods=["POST"])
+def achados_entregar(achado_id):
+    nome = request.form.get("titular_nome", "").strip()
+    doc = request.form.get("titular_documento", "").strip()
+    entregador = request.form.get("entregue_por", session.get("user_name", "Portaria")).strip()
+    data_entrega = datetime.now().strftime("%Y-%m-%d %H:%M")
+    
+    conn = get_db()
+    c = conn.cursor()
+    c.execute("""
+        UPDATE achados_perdidos
+        SET status = 'Devolvido ao Titular', titular_nome = ?, titular_documento = ?, data_entrega = ?, entregue_por = ?
+        WHERE id = ?
+    """, (nome, doc, data_entrega, entregador, achado_id))
+    conn.commit()
+    conn.close()
+    
+    flash(f"Item #{achado_id} entregue ao titular {nome} (Doc: {doc}) com termo registrado.", "success")
+    return redirect(url_for("achados_view"))
 
 if __name__ == "__main__":
     print("🚀 Iniciando CRM & Service Desk Transporte Urbano na porta 5700...")

@@ -128,6 +128,39 @@
         </a>
         {% endif %}
 
+        {% if current_user.is_admin or 'sac' in current_user.allowed_routes %}
+        <a href="{{ url_for('sac_view') }}" class="nav-item {% if '/sac' in request.path %}active{% endif %}"
+          onclick="closeSidebarOnMobile()">
+          <i class="fa-solid fa-comments"></i>
+          <span>SAC & Ouvidoria 156</span>
+          {% if sac_pendentes_count and sac_pendentes_count > 0 %}
+          <span class="nav-count" style="background: #f59e0b; color: #fff;">{{ sac_pendentes_count }}</span>
+          {% endif %}
+        </a>
+        {% endif %}
+
+        {% if current_user.is_admin or 'sinistros' in current_user.allowed_routes %}
+        <a href="{{ url_for('sinistros_view') }}" class="nav-item {% if '/sinistros' in request.path %}active{% endif %}"
+          onclick="closeSidebarOnMobile()">
+          <i class="fa-solid fa-car-burst"></i>
+          <span>Sinistros & B.O.</span>
+          {% if sinistros_pendentes_count and sinistros_pendentes_count > 0 %}
+          <span class="nav-count" style="background: #ef4444; color: #fff;">{{ sinistros_pendentes_count }}</span>
+          {% endif %}
+        </a>
+        {% endif %}
+
+        {% if current_user.is_admin or 'achados' in current_user.allowed_routes %}
+        <a href="{{ url_for('achados_view') }}" class="nav-item {% if '/achados' in request.path %}active{% endif %}"
+          onclick="closeSidebarOnMobile()">
+          <i class="fa-solid fa-box-open"></i>
+          <span>Achados & Perdidos</span>
+          {% if achados_disponiveis_count and achados_disponiveis_count > 0 %}
+          <span class="nav-count" style="background: #10b981; color: #fff;">{{ achados_disponiveis_count }}</span>
+          {% endif %}
+        </a>
+        {% endif %}
+
         {% if current_user.is_admin or 'financeiro' in current_user.allowed_routes %}
         <a href="{{ url_for('financeiro_view') }}"
           class="nav-item {% if '/financeiro' in request.path %}active{% endif %}" onclick="closeSidebarOnMobile()">

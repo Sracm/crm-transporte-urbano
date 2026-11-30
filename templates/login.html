@@ -253,10 +253,31 @@
       border: 1px solid rgba(14, 165, 233, 0.35);
     }
 
+    .stat-card-icon.icon-cidade {
+      background: rgba(14, 165, 233, 0.2);
+      color: #38bdf8;
+      border: 1px solid rgba(14, 165, 233, 0.35);
+    }
+
     .stat-card-icon.icon-sla {
       background: rgba(16, 185, 129, 0.2);
       color: #10b981;
       border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .video-hero-stats {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .video-hero-stats .video-stat-card {
+      min-width: 170px;
+      flex: 1;
+      background: rgba(16, 29, 48, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 10px 14px;
     }
 
     .stat-card-icon.icon-linha {
@@ -596,6 +617,33 @@
     
     <!-- SCROLLER AO VIVO: TRÂNSITO EM TEMPO REAL, PREVISÃO DO TEMPO & FROTA (ITAQUAQUECETUBA) -->
     <div class="video-scroller-container">
+      <!-- STATS HERO CONCESSÃO (FROTA, ITAQUÁ & SLA) -->
+      <div class="video-hero-stats">
+        <div class="video-stat-card">
+          <div class="stat-card-icon icon-frota"><i class="fa-solid fa-bus"></i></div>
+          <div class="stat-card-info">
+            <strong>150 Ônibus</strong>
+            <span>Frota Operacional Ativa</span>
+          </div>
+        </div>
+        
+        <div class="video-stat-card">
+          <div class="stat-card-icon icon-cidade"><i class="fa-solid fa-location-dot"></i></div>
+          <div class="stat-card-info">
+            <strong>Itaquaquecetuba</strong>
+            <span>Concessão Municipal SP</span>
+          </div>
+        </div>
+        
+        <div class="video-stat-card">
+          <div class="stat-card-icon icon-sla"><i class="fa-solid fa-chart-line"></i></div>
+          <div class="stat-card-info">
+            <strong>98.4% SLA</strong>
+            <span>Pontualidade Monitorada</span>
+          </div>
+        </div>
+      </div>
+
       <div class="video-scroller-header">
         <div class="scroller-badge-live">
           <span class="scroller-pulse-dot"></span>

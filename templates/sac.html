@@ -1,0 +1,544 @@
+{% extends "base.html" %}
+
+{% block title %}SAC & Ouvidoria do Munícipe | Expresso Planalto{% endblock %}
+{% block page_breadcrumb %}SAC & Ouvidoria{% endblock %}
+
+{% block extra_head %}
+<style>
+  /* GRID DE KPIS */
+  .sac-kpis-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  @media (max-width: 1200px) {
+    .sac-kpis-grid {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  @media (max-width: 768px) {
+    .sac-kpis-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  .sac-kpi-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    text-decoration: none;
+    color: inherit;
+    transition: all 0.2s ease;
+  }
+
+  .sac-kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.06);
+  }
+
+  .sac-kpi-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+
+  .sac-kpi-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .sac-kpi-val {
+    font-size: 22px;
+    font-weight: 800;
+    color: #0f172a;
+  }
+
+  .sac-kpi-sub {
+    font-size: 11px;
+    color: #64748b;
+    margin-top: 2px;
+  }
+
+  /* BADGES */
+  .badge-sac {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .badge-pendente {
+    background: #fef3c7;
+    color: #b45309;
+    border: 1px solid #fde68a;
+  }
+
+  .badge-procedente {
+    background: #fee2e2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+  }
+
+  .badge-justificada {
+    background: #e0f2fe;
+    color: #0369a1;
+    border: 1px solid #bae6fd;
+  }
+
+  .badge-elogio {
+    background: #ecfdf5;
+    color: #047857;
+    border: 1px solid #a7f3d0;
+  }
+
+  /* MODAL */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.65);
+    backdrop-filter: blur(4px);
+    z-index: 1050;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .modal-overlay.is-active {
+    display: flex;
+  }
+
+  .modal-card {
+    background: #ffffff;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 580px;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
+    overflow: hidden;
+    animation: modalIn 0.2s ease-out;
+  }
+
+  @keyframes modalIn {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  .modal-head {
+    padding: 14px 20px;
+    background: #0f172a;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .modal-head h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .modal-body {
+    padding: 20px;
+    max-height: 75vh;
+    overflow-y: auto;
+  }
+
+  .modal-foot {
+    padding: 12px 20px;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- HEADING DA PÁGINA -->
+<div class="page-heading" style="margin-bottom: 16px;">
+  <div>
+    <div class="eyebrow"><i class="fa-solid fa-comments"></i> OUVIDORIA & RELACIONAMENTO COM O PASSAGEIRO · ITAQUAQUECETUBA</div>
+    <h1 style="font-size: 22px; margin-bottom: 4px;">SAC do Munícipe & Ouvidoria Operacional</h1>
+    <p style="font-size: 12.5px; margin: 0; color: #475569;">
+      Reclamações de linhas municipais (156 Prefeitura, CRC e Reclame Aqui) cruzadas com telemetria CCO e prontuário do motorista.
+    </p>
+  </div>
+
+  <div style="display: flex; gap: 8px; align-items: center;">
+    <button class="btn-primary" onclick="openModalNovoSAC()"
+      style="background: #0284c7; border-color: #0284c7; padding: 8px 16px; font-size: 12px;">
+      <i class="fa-solid fa-plus"></i> Registrar Nova Manifestação
+    </button>
+  </div>
+</div>
+
+<!-- 6 KPIS DO SAC & OUVIDORIA -->
+<div class="sac-kpis-grid">
+  <div class="sac-kpi-card" style="border-left: 4px solid #3b82f6;">
+    <div class="sac-kpi-top">
+      <span class="sac-kpi-title" style="color: #2563eb;">Total Registros</span>
+      <i class="fa-solid fa-inbox" style="color: #3b82f6; font-size: 13px;"></i>
+    </div>
+    <div class="sac-kpi-val">{{ kpis.total }}</div>
+    <div class="sac-kpi-sub">Manifestações no mês</div>
+  </div>
+
+  <div class="sac-kpi-card" style="border-left: 4px solid #f59e0b;">
+    <div class="sac-kpi-top">
+      <span class="sac-kpi-title" style="color: #b45309;">Aguardando Gestor</span>
+      <i class="fa-solid fa-hourglass-start" style="color: #f59e0b; font-size: 13px;"></i>
+    </div>
+    <div class="sac-kpi-val" style="color: #b45309;">{{ kpis.pendentes }}</div>
+    <div class="sac-kpi-sub">Aprovação / Parecer</div>
+  </div>
+
+  <div class="sac-kpi-card" style="border-left: 4px solid #ef4444;">
+    <div class="sac-kpi-top">
+      <span class="sac-kpi-title" style="color: #dc2626;">Procedentes</span>
+      <i class="fa-solid fa-circle-exclamation" style="color: #ef4444; font-size: 13px;"></i>
+    </div>
+    <div class="sac-kpi-val" style="color: #b91c1c;">{{ kpis.procedentes }}</div>
+    <div class="sac-kpi-sub">Ação DHO / Oficina</div>
+  </div>
+
+  <div class="sac-kpi-card" style="border-left: 4px solid #0284c7;">
+    <div class="sac-kpi-top">
+      <span class="sac-kpi-title" style="color: #0369a1;">Justificadas / Trânsito</span>
+      <i class="fa-solid fa-route" style="color: #0284c7; font-size: 13px;"></i>
+    </div>
+    <div class="sac-kpi-val" style="color: #0369a1;">{{ kpis.justificadas }}</div>
+    <div class="sac-kpi-sub">Comprovadas CCO</div>
+  </div>
+
+  <div class="sac-kpi-card" style="border-left: 4px solid #10b981;">
+    <div class="sac-kpi-top">
+      <span class="sac-kpi-title" style="color: #047857;">Elogios</span>
+      <i class="fa-solid fa-star" style="color: #10b981; font-size: 13px;"></i>
+    </div>
+    <div class="sac-kpi-val" style="color: #047857;">{{ kpis.elogios }}</div>
+    <div class="sac-kpi-sub">Mérito Operacional</div>
+  </div>
+
+  <div class="sac-kpi-card" style="border-left: 4px solid #8b5cf6;">
+    <div class="sac-kpi-top">
+      <span class="sac-kpi-title" style="color: #6d28d9;">SLA de Resposta</span>
+      <i class="fa-solid fa-stopwatch" style="color: #8b5cf6; font-size: 13px;"></i>
+    </div>
+    <div class="sac-kpi-val" style="color: #6d28d9;">96.8%</div>
+    <div class="sac-kpi-sub">Meta Concessão: &lt; 48h</div>
+  </div>
+</div>
+
+<!-- AVISO DE REGRA OPERACIONAL -->
+<div class="demo-banner" style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 10px 14px; margin-bottom: 14px; border-radius: 8px;">
+  <span class="demo-label" style="background: #0f172a; color: #fff; font-size: 10.5px;"><span></span> REGRA CONTRATUAL</span>
+  <p style="font-size: 12px; margin: 0; color: #475569;">
+    Ouvidoria 156 da Prefeitura e chamados do CRC são auditados pelo Poder Concedente. Todo parecer técnico requer avaliação exclusiva do <strong>Gerente Operacional ou Diretoria</strong>, com averiguação de GPS e telemetria antes da conclusão.
+  </p>
+</div>
+
+<!-- TABELA DE MANIFESTAÇÕES -->
+<div class="panel" style="padding: 16px; border-radius: 8px;">
+  <div class="panel-heading" style="margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
+    <div>
+      <h2 style="font-size: 16px; margin: 0;">Fila de Manifestações & Ouvidoria do Munícipe</h2>
+      <p style="font-size: 11.5px; color: #64748b; margin-top: 2px;">Demandas cadastradas por munícipes e prefeitura.</p>
+    </div>
+    <div class="search-field" style="max-width: 300px;">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input type="text" id="buscaSAC" placeholder="Buscar munícipe, linha, motorista..." onkeyup="filtrarSAC()">
+    </div>
+  </div>
+
+  <div class="tabela-workflow-wrapper" style="overflow-x: auto;">
+    <table class="tabela-workflow" id="tabelaSAC" style="width: 100%; border-collapse: collapse;">
+      <thead>
+        <tr style="background: #0f172a; color: #fff; text-align: left; font-size: 11px;">
+          <th style="padding: 10px 12px;">PROTOCOLO / ORIGEM</th>
+          <th style="padding: 10px 12px;">MUNÍCIPE / CONTATO</th>
+          <th style="padding: 10px 12px;">LINHA / VEÍCULO / CONDUTOR</th>
+          <th style="padding: 10px 12px;">OCORRÊNCIA & LOCAL</th>
+          <th style="padding: 10px 12px;">STATUS / PARECER DA GESTÃO</th>
+          <th style="padding: 10px 12px; text-align: center;">AÇÕES</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in sac_lista %}
+        <tr style="border-bottom: 1px solid #e2e8f0; font-size: 12px;">
+          <!-- 1. PROTOCOLO & ORIGEM -->
+          <td style="padding: 12px;">
+            <strong style="color: #0f172a; font-family: monospace; font-size: 13px;">{{ s.protocolo }}</strong>
+            <div style="margin-top: 4px;">
+              <span style="font-size: 10px; background: #f1f5f9; color: #475569; padding: 2px 6px; border-radius: 4px; font-weight: 700;">
+                <i class="fa-solid fa-tag"></i> {{ s.origem }}
+              </span>
+            </div>
+            <div style="font-size: 10px; color: #94a3b8; margin-top: 3px;">
+              <i class="fa-regular fa-clock"></i> {{ s.data_registro }}
+            </div>
+          </td>
+
+          <!-- 2. MUNÍCIPE -->
+          <td style="padding: 12px;">
+            <strong style="color: #1e293b; font-size: 12.5px;">{{ s.municipe_nome }}</strong>
+            <div style="font-size: 11px; color: #64748b; margin-top: 2px;">
+              <i class="fa-solid fa-phone"></i> {{ s.municipe_telefone or 'Não informado' }}
+            </div>
+          </td>
+
+          <!-- 3. LINHA / CARRO / CONDUTOR -->
+          <td style="padding: 12px;">
+            <div style="font-weight: 700; color: #0f172a;">{{ s.linha }}</div>
+            <div style="display: flex; gap: 6px; align-items: center; margin-top: 3px;">
+              {% if s.prefixo_veiculo %}
+              <span style="background: #e0f2fe; color: #0284c7; padding: 1px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 700;">
+                <i class="fa-solid fa-bus"></i> {{ s.prefixo_veiculo }}
+              </span>
+              {% endif %}
+              <span style="font-size: 11px; color: #475569;">
+                <i class="fa-solid fa-id-badge"></i> {{ s.motorista_nome or 'A apurar CCO' }}
+              </span>
+            </div>
+          </td>
+
+          <!-- 4. OCORRÊNCIA & LOCAL -->
+          <td style="padding: 12px; max-width: 320px;">
+            <span style="font-weight: 700; color: #b91c1c; display: block; margin-bottom: 3px;">
+              <i class="fa-solid fa-triangle-exclamation"></i> {{ s.tipo_ocorrencia }}
+            </span>
+            <p style="margin: 0; color: #334155; font-size: 11.5px; line-height: 1.35;">
+              {{ s.relato }}
+            </p>
+            <div style="font-size: 10.5px; color: #64748b; margin-top: 4px;">
+              <i class="fa-solid fa-location-dot"></i> {{ s.local_ponto }} ({{ s.hora_fato }})
+            </div>
+          </td>
+
+          <!-- 5. STATUS / PARECER -->
+          <td style="padding: 12px; max-width: 280px;">
+            {% if 'Pendente' in s.status %}
+            <span class="badge-sac badge-pendente">
+              <i class="fa-solid fa-hourglass-start"></i> {{ s.status }}
+            </span>
+            {% elif 'Procedente' in s.status %}
+            <span class="badge-sac badge-procedente">
+              <i class="fa-solid fa-circle-check"></i> {{ s.status }}
+            </span>
+            {% elif 'Elogio' in s.status %}
+            <span class="badge-sac badge-elogio">
+              <i class="fa-solid fa-star"></i> {{ s.status }}
+            </span>
+            {% else %}
+            <span class="badge-sac badge-justificada">
+              <i class="fa-solid fa-circle-info"></i> {{ s.status }}
+            </span>
+            {% endif %}
+
+            {% if s.parecer_gestor %}
+            <div style="margin-top: 6px; padding: 6px 8px; background: #f8fafc; border-left: 3px solid #0284c7; border-radius: 4px; font-size: 10.5px; color: #334155;">
+              <strong>Parecer:</strong> {{ s.parecer_gestor }}
+              <div style="font-size: 9.5px; color: #64748b; margin-top: 2px;">
+                Por: {{ s.gestor_aprovador }} em {{ s.data_parecer }}
+              </div>
+            </div>
+            {% endif %}
+          </td>
+
+          <!-- 6. AÇÕES -->
+          <td style="padding: 12px; text-align: center;">
+            {% if pode_aprovar %}
+            <button onclick="openModalParecer({{ s.id }}, '{{ s.protocolo }}', '{{ s.municipe_nome }}', '{{ s.tipo_ocorrencia }}', '{{ s.linha }}')"
+              style="background: #0284c7; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+              <i class="fa-solid fa-gavel"></i> Avaliar Parecer
+            </button>
+            {% else %}
+            <span style="font-size: 10.5px; color: #94a3b8; font-weight: 600;">
+              <i class="fa-solid fa-lock"></i> Exclusivo Gerência
+            </span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- MODAL NOVO SAC -->
+<div class="modal-overlay" id="modalNovoSAC">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3><i class="fa-solid fa-plus"></i> Registrar Nova Manifestação de Munícipe</h3>
+      <button onclick="closeModalNovoSAC()" style="background: none; border: none; color: #94a3b8; font-size: 20px; cursor: pointer;">&times;</button>
+    </div>
+    <form action="/sac/novo" method="POST">
+      <div class="modal-body">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+          <div>
+            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Nome do Munícipe *</label>
+            <input type="text" name="municipe_nome" required class="form-input" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;" placeholder="Ex: Maria Aparecida">
+          </div>
+          <div>
+            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Telefone / WhatsApp</label>
+            <input type="text" name="municipe_telefone" class="form-input" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;" placeholder="(11) 9....-....">
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+          <div>
+            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Canal de Origem</label>
+            <select name="origem" class="form-select" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;">
+              <option value="Ouvidoria 156 Prefeitura">Ouvidoria 156 Prefeitura</option>
+              <option value="CRC Expresso Planalto">CRC Expresso Planalto</option>
+              <option value="Reclame Aqui Itaquá">Reclame Aqui Itaquá</option>
+              <option value="WhatsApp Passageiro">WhatsApp Passageiro</option>
+              <option value="Fiscal de Terminal">Fiscal de Terminal</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Tipo de Ocorrência</label>
+            <select name="tipo_ocorrencia" class="form-select" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;">
+              <option value="Queima de Ponto (Não Parou)">Queima de Ponto (Não Parou)</option>
+              <option value="Atraso de Linha (Headway)">Atraso de Linha (Headway)</option>
+              <option value="Ar-condicionado Inoperante">Ar-condicionado Inoperante</option>
+              <option value="Conduta do Condutor / Grosseria">Conduta do Condutor / Grosseria</option>
+              <option value="Direção Perigosa / Excesso Velocidade">Direção Perigosa / Excesso Velocidade</option>
+              <option value="Superlotação / Falta de Veículo">Superlotação / Falta de Veículo</option>
+              <option value="Elogio à Condutora/Condutor">Elogio à Condutora/Condutor</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 12px;">
+          <div>
+            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Linha Monitorada</label>
+            <select name="linha" class="form-select" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;">
+              <option value="Linha 801 - Central x Term. Sul">Linha 801 - Central x Term. Sul</option>
+              <option value="Linha 703 - Bairro Alto x Metrô">Linha 703 - Bairro Alto x Metrô</option>
+              <option value="Linha 602 - Circular Hospitais">Linha 602 - Circular Hospitais</option>
+              <option value="Linha 504 - Vila Progresso x Centro">Linha 504 - Vila Progresso x Centro</option>
+              <option value="Linha 305 - Expresso Terminal Leste">Linha 305 - Expresso Terminal Leste</option>
+              <option value="Linha 412 - Interbairros Norte x Oeste">Linha 412 - Interbairros Norte x Oeste</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Carro / Prefixo</label>
+            <input type="text" name="prefixo_veiculo" class="form-input" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;" placeholder="Ex: 5014">
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+          <div>
+            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Data do Fato</label>
+            <input type="date" name="data_fato" required class="form-input" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;" value="2026-11-30">
+          </div>
+          <div>
+            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Horário Aproximado</label>
+            <input type="time" name="hora_fato" required class="form-input" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;" value="08:00">
+          </div>
+        </div>
+
+        <div style="margin-bottom: 12px;">
+          <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Local / Ponto de Ônibus *</label>
+          <input type="text" name="local_ponto" required class="form-input" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;" placeholder="Ex: Av. Ítalo Adami, 350 - sentido Centro">
+        </div>
+
+        <div>
+          <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Relato Detalhado do Munícipe *</label>
+          <textarea name="relato" rows="3" required class="form-textarea" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;" placeholder="Descreva os fatos detalhadamente para averiguação pelo CCO..."></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" onclick="closeModalNovoSAC()" style="background: #e2e8f0; color: #334155; border: none; padding: 8px 14px; border-radius: 6px; font-size: 12px; cursor: pointer;">Cancelar</button>
+        <button type="submit" style="background: #0284c7; color: #ffffff; border: none; padding: 8px 16px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;">Salvar e Enviar para Gestão</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL PARECER DO GESTOR (TRAVA DE SEGURANÇA) -->
+<div class="modal-overlay" id="modalParecerSAC">
+  <div class="modal-card">
+    <div class="modal-head" style="background: #0369a1;">
+      <h3><i class="fa-solid fa-gavel"></i> Parecer da Gestão Operacional</h3>
+      <button onclick="closeModalParecer()" style="background: none; border: none; color: #cbd5e1; font-size: 20px; cursor: pointer;">&times;</button>
+    </div>
+    <form id="formParecerSAC" method="POST">
+      <div class="modal-body">
+        <div style="background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px;">
+          <div style="font-size: 11px; color: #0369a1; font-weight: 700;" id="parecerProtocoloInfo"></div>
+          <div style="font-size: 12px; color: #0f172a; font-weight: 600; margin-top: 2px;" id="parecerMunicipeInfo"></div>
+        </div>
+
+        <div style="margin-bottom: 12px;">
+          <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Classificação do Parecer *</label>
+          <select name="status" class="form-select" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;">
+            <option value="Procedente (Ação DHO / Oficina)">Procedente (Falha Operacional / Ação Corretiva)</option>
+            <option value="Improcedente / Justificada (Trânsito)">Improcedente / Justificada (Comprovada por Telemetria)</option>
+            <option value="Concluído (Elogio Prontuário DHO)">Concluído com Elogio no Prontuário</option>
+            <option value="Recusado por Inconsistência de Dados">Recusado por Inconsistência de Dados</option>
+          </select>
+        </div>
+
+        <div style="margin-bottom: 12px;">
+          <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Parecer Técnico Fundamentado *</label>
+          <textarea name="parecer_gestor" rows="3" required class="form-textarea" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;" placeholder="Informe a análise da telemetria CCO, câmera ou relato do condutor..."></textarea>
+        </div>
+
+        <div>
+          <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Providência Imediata</label>
+          <input type="text" name="acao_tomada" class="form-input" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;" placeholder="Ex: Encaminhado para reciclagem DHO / Advertência formal">
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" onclick="closeModalParecer()" style="background: #e2e8f0; color: #334155; border: none; padding: 8px 14px; border-radius: 6px; font-size: 12px; cursor: pointer;">Cancelar</button>
+        <button type="submit" style="background: #0369a1; color: #ffffff; border: none; padding: 8px 16px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;">Aprovar Parecer Oficial</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function openModalNovoSAC() {
+    document.getElementById('modalNovoSAC').classList.add('is-active');
+  }
+  function closeModalNovoSAC() {
+    document.getElementById('modalNovoSAC').classList.remove('is-active');
+  }
+
+  function openModalParecer(id, protocolo, municipe, tipo, linha) {
+    document.getElementById('formParecerSAC').action = '/sac/parecer/' + id;
+    document.getElementById('parecerProtocoloInfo').textContent = protocolo + ' · ' + tipo;
+    document.getElementById('parecerMunicipeInfo').textContent = 'Munícipe: ' + municipe + ' (' + linha + ')';
+    document.getElementById('modalParecerSAC').classList.add('is-active');
+  }
+  function closeModalParecer() {
+    document.getElementById('modalParecerSAC').classList.remove('is-active');
+  }
+
+  function filtrarSAC() {
+    const val = document.getElementById('buscaSAC').value.toLowerCase();
+    const rows = document.querySelectorAll('#tabelaSAC tbody tr');
+    rows.forEach(tr => {
+      tr.style.display = tr.textContent.toLowerCase().includes(val) ? '' : 'none';
+    });
+  }
+</script>
+{% endblock %}
