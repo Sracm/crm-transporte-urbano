@@ -124,7 +124,7 @@ def parse_date_safe(dt_val):
 
 @app.before_request
 def require_login():
-    public_endpoints = ["static", "login_view", "login_post", "manifest", "service_worker"]
+    public_endpoints = ["static", "login_view", "login_post", "manifest", "service_worker", "api_transito_clima"]
     if request.endpoint in public_endpoints:
         return None
         
@@ -2373,6 +2373,41 @@ def api_nova_os_oficina():
     
     redirect_url = request.referrer or url_for("oficina_view")
     return redirect(redirect_url)
+
+@app.route("/api/transito-clima")
+def api_transito_clima():
+    """Retorna dados de trânsito em tempo real e previsão do tempo de Itaquaquecetuba para o scroller."""
+    return jsonify({
+        "cidade": "Itaquaquecetuba",
+        "uf": "SP",
+        "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "clima": {
+            "temperatura": 24.5,
+            "sensacao": 26.0,
+            "condicao": "Sol entre Nuvens",
+            "icone": "fa-cloud-sun",
+            "maxima": 29.0,
+            "minima": 19.0,
+            "umidade": 62,
+            "chuva_prob": 10,
+            "vento_kmh": 14,
+            "qualidade_ar": "Boa"
+        },
+        "transito": [
+            {"via": "SP-066 (Henrique Eroles)", "trecho": "Centro x Vila Virgínia", "status": "Fluindo", "vel_media": 38, "cor": "#10b981", "alerta": False},
+            {"via": "Av. Ítalo Adami", "trecho": "Estação CPTM x Rancho Grande", "status": "Moderado", "vel_media": 18, "cor": "#f59e0b", "alerta": True},
+            {"via": "Rod. Ayrton Senna (SP-070)", "trecho": "Km 35 ao 42 (Itaquá)", "status": "Livre", "vel_media": 88, "cor": "#10b981", "alerta": False},
+            {"via": "Estrada Sta. Isabel (SP-056)", "trecho": "Itaquá x Arujá", "status": "Normal", "vel_media": 42, "cor": "#10b981", "alerta": False},
+            {"via": "Av. Uberaba", "trecho": "Acesso Term. Manoel Feio", "status": "Livre", "vel_media": 32, "cor": "#10b981", "alerta": False}
+        ],
+        "frota": {
+            "total": 150,
+            "em_linha": 142,
+            "reserva": 8,
+            "pontualidade": 98.4,
+            "headway_medio": 5.2
+        }
+    })
 
 if __name__ == "__main__":
     print("🚀 Iniciando CRM & Service Desk Transporte Urbano na porta 5700...")

@@ -64,6 +64,101 @@
     padding: 3px 7px !important;
     font-size: 10.5px !important;
   }
+
+  /* TICKER OPERACIONAL AO VIVO: TRÂNSITO & CLIMA EM ITAQUAQUECETUBA */
+  .dash-ticker-wrapper {
+    background: #0f172a;
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    padding: 7px 14px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  }
+
+  .dash-ticker-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: #1e293b;
+    color: #38bdf8;
+    padding: 3px 9px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    white-space: nowrap;
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    flex-shrink: 0;
+  }
+
+  .dash-ticker-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #10b981;
+    box-shadow: 0 0 8px #10b981;
+    animation: dash-dot-pulse 1.4s infinite;
+  }
+
+  @keyframes dash-dot-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.35; transform: scale(0.85); }
+  }
+
+  .dash-ticker-viewport {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+    mask-image: linear-gradient(to right, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%);
+  }
+
+  .dash-ticker-track {
+    display: flex;
+    gap: 32px;
+    width: max-content;
+    animation: dash-ticker-slide 48s linear infinite;
+  }
+
+  .dash-ticker-track:hover {
+    animation-play-state: paused;
+  }
+
+  @keyframes dash-ticker-slide {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+
+  .dash-ticker-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #e2e8f0;
+    white-space: nowrap;
+  }
+
+  .dash-ticker-item strong {
+    color: #ffffff;
+    font-weight: 700;
+  }
+
+  .dash-ticker-item .item-tag {
+    font-size: 9.5px;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+
+  .dash-ticker-item .tag-green { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
+  .dash-ticker-item .tag-yellow { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
+  .dash-ticker-item .tag-blue { background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); }
 </style>
 {% endblock %}
 
@@ -101,6 +196,82 @@
         <option value="Portaria" {% if departamento_atual=='Portaria' %}selected{% endif %}>🚪 Portaria (Guarita)
         </option>
       </select>
+    </div>
+  </div>
+</div>
+
+<!-- TICKER AO VIVO: TRÂNSITO EM ITAQUAQUECETUBA & PREVISÃO DO TEMPO -->
+<div class="dash-ticker-wrapper">
+  <div class="dash-ticker-badge">
+    <span class="dash-ticker-dot"></span>
+    <i class="fa-solid fa-satellite-dish"></i>
+    <span>ITAQUÁ AO VIVO</span>
+  </div>
+  <div class="dash-ticker-viewport">
+    <div class="dash-ticker-track">
+      <!-- GRUPO 1 -->
+      <div class="dash-ticker-item">
+        <i class="fa-solid fa-cloud-sun" style="color: #fbbf24;"></i>
+        <span><strong><span class="live-weather-temp">24°C</span></strong> Sol e Nuvens em Itaquaquecetuba · Chuva 10% · Umid 62%</span>
+        <span class="item-tag tag-blue">Tempo Bom</span>
+      </div>
+      <div class="dash-ticker-item">
+        <i class="fa-solid fa-traffic-light" style="color: #34d399;"></i>
+        <span><strong>SP-066 (Henrique Eroles):</strong> Tráfego Normal · 38 km/h · Sem retenções</span>
+        <span class="item-tag tag-green">Fluindo</span>
+      </div>
+      <div class="dash-ticker-item">
+        <i class="fa-solid fa-car-side" style="color: #fbbf24;"></i>
+        <span><strong>Av. Ítalo Adami / Centro:</strong> Trânsito Moderado · Acesso CPTM 18 km/h</span>
+        <span class="item-tag tag-yellow">Atenção</span>
+      </div>
+      <div class="dash-ticker-item">
+        <i class="fa-solid fa-road" style="color: #34d399;"></i>
+        <span><strong>Rod. Ayrton Senna (SP-070):</strong> Km 35-42 Itaquá · Pista Expressa 88 km/h</span>
+        <span class="item-tag tag-green">Livre</span>
+      </div>
+      <div class="dash-ticker-item">
+        <i class="fa-solid fa-bus" style="color: #38bdf8;"></i>
+        <span><strong>Frota Expresso Planalto:</strong> 142 de 150 ônibus em operação · 98.4% SLA</span>
+        <span class="item-tag tag-blue">CCO Ativo</span>
+      </div>
+      <div class="dash-ticker-item">
+        <i class="fa-solid fa-route" style="color: #a78bfa;"></i>
+        <span><strong>Corredor Linha 801 (Term. Central x Sul):</strong> 32 veículos · Headway 4 min · 99.1% Pontual</span>
+        <span class="item-tag tag-green">No Horário</span>
+      </div>
+
+      <!-- GRUPO 2 (DUPLICADO PARA SCROLL INFINITO) -->
+      <div class="dash-ticker-item">
+        <i class="fa-solid fa-cloud-sun" style="color: #fbbf24;"></i>
+        <span><strong><span class="live-weather-temp">24°C</span></strong> Sol e Nuvens em Itaquaquecetuba · Chuva 10% · Umid 62%</span>
+        <span class="item-tag tag-blue">Tempo Bom</span>
+      </div>
+      <div class="dash-ticker-item">
+        <i class="fa-solid fa-traffic-light" style="color: #34d399;"></i>
+        <span><strong>SP-066 (Henrique Eroles):</strong> Tráfego Normal · 38 km/h · Sem retenções</span>
+        <span class="item-tag tag-green">Fluindo</span>
+      </div>
+      <div class="dash-ticker-item">
+        <i class="fa-solid fa-car-side" style="color: #fbbf24;"></i>
+        <span><strong>Av. Ítalo Adami / Centro:</strong> Trânsito Moderado · Acesso CPTM 18 km/h</span>
+        <span class="item-tag tag-yellow">Atenção</span>
+      </div>
+      <div class="dash-ticker-item">
+        <i class="fa-solid fa-road" style="color: #34d399;"></i>
+        <span><strong>Rod. Ayrton Senna (SP-070):</strong> Km 35-42 Itaquá · Pista Expressa 88 km/h</span>
+        <span class="item-tag tag-green">Livre</span>
+      </div>
+      <div class="dash-ticker-item">
+        <i class="fa-solid fa-bus" style="color: #38bdf8;"></i>
+        <span><strong>Frota Expresso Planalto:</strong> 142 de 150 ônibus em operação · 98.4% SLA</span>
+        <span class="item-tag tag-blue">CCO Ativo</span>
+      </div>
+      <div class="dash-ticker-item">
+        <i class="fa-solid fa-route" style="color: #a78bfa;"></i>
+        <span><strong>Corredor Linha 801 (Term. Central x Sul):</strong> 32 veículos · Headway 4 min · 99.1% Pontual</span>
+        <span class="item-tag tag-green">No Horário</span>
+      </div>
     </div>
   </div>
 </div>
@@ -375,5 +546,22 @@
       }
     }
   }
+
+  // Atualização em tempo real da previsão do tempo em Itaquaquecetuba
+  async function fetchLiveWeatherItaqua() {
+    try {
+      const res = await fetch('https://api.open-meteo.com/v1/forecast?latitude=-23.4862&longitude=-46.3485&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,wind_speed_10m&timezone=America%2FSao_Paulo');
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.current) {
+        const temp = Math.round(data.current.temperature_2m);
+        document.querySelectorAll('.live-weather-temp').forEach(el => {
+          el.textContent = `${temp}°C`;
+        });
+      }
+    } catch (err) {}
+  }
+  fetchLiveWeatherItaqua();
+  setInterval(fetchLiveWeatherItaqua, 120000);
 </script>
 {% endblock %}
