@@ -279,6 +279,21 @@
     transition: all 0.2s ease;
   }
 
+  .wf-dept-pill-dho.active {
+    background: #7c3aed;
+    border-color: #7c3aed;
+  }
+
+  .wf-dept-pill-cco.active {
+    background: #0369a1;
+    border-color: #0369a1;
+  }
+
+  .wf-dept-pill-telemetria.active {
+    background: #0ea5e9;
+    border-color: #0ea5e9;
+  }
+
   .wf-dept-pill-oficina.active {
     background: #0284c7;
     border-color: #0284c7;
@@ -289,14 +304,24 @@
     border-color: #d97706;
   }
 
+  .wf-dept-pill-sac.active {
+    background: #ea580c;
+    border-color: #ea580c;
+  }
+
+  .wf-dept-pill-sinistros.active {
+    background: #dc2626;
+    border-color: #dc2626;
+  }
+
+  .wf-dept-pill-achados.active {
+    background: #0d9488;
+    border-color: #0d9488;
+  }
+
   .wf-dept-pill-financeiro.active {
     background: #059669;
     border-color: #059669;
-  }
-
-  .wf-dept-pill-dho.active {
-    background: #7c3aed;
-    border-color: #7c3aed;
   }
 
   /* KPIS GRID */
@@ -500,10 +525,31 @@
     <span class="wf-pill-badge">{{ dept_counts['Todos'] }}</span>
   </a>
 
+  <a href="/chamados?dept={{ 'DHO & Treinamento'|urlencode }}&status={{ status_atual }}"
+    class="wf-dept-pill wf-dept-pill-dho {% if dept_atual == 'DHO & Treinamento' %}active{% endif %}"
+    title="Ajustes de ponto eletrônico, cursos obrigatórios de CNH, integração e direção defensiva">
+    <i class="fa-solid fa-graduation-cap"></i> DHO & Treinamento
+    <span class="wf-pill-badge">{{ dept_counts['DHO & Treinamento'] }}</span>
+  </a>
+
+  <a href="/chamados?dept={{ 'Frota CCO'|urlencode }}&status={{ status_atual }}"
+    class="wf-dept-pill wf-dept-pill-cco {% if dept_atual == 'Frota CCO' %}active{% endif %}"
+    title="Ocorrências de operação de linha, headway, desvios, escala e monitoramento CCO">
+    <i class="fa-solid fa-tower-broadcast"></i> Frota CCO
+    <span class="wf-pill-badge">{{ dept_counts['Frota CCO'] }}</span>
+  </a>
+
+  <a href="/chamados?dept={{ 'Telemetria Avançada'|urlencode }}&status={{ status_atual }}"
+    class="wf-dept-pill wf-dept-pill-telemetria {% if dept_atual == 'Telemetria Avançada' %}active{% endif %}"
+    title="Alertas de rede CAN, sensores embarcados, excesso de RPM, freadas e consumo diesel">
+    <i class="fa-solid fa-gauge-high"></i> Telemetria Avançada
+    <span class="wf-pill-badge">{{ dept_counts['Telemetria Avançada'] }}</span>
+  </a>
+
   <a href="/chamados?dept={{ 'Oficina & Manutenção'|urlencode }}&status={{ status_atual }}"
     class="wf-dept-pill wf-dept-pill-oficina {% if dept_atual == 'Oficina & Manutenção' %}active{% endif %}"
     title="Ordens de serviço de mecânica, elétrica, vala e manutenção preventiva da frota">
-    <i class="fa-solid fa-wrench"></i> Oficina & Manutenção
+    <i class="fa-solid fa-screwdriver-wrench"></i> Oficina e Manutenção
     <span class="wf-pill-badge">{{ dept_counts['Oficina & Manutenção'] }}</span>
   </a>
 
@@ -514,18 +560,32 @@
     <span class="wf-pill-badge">{{ dept_counts['Garagem & Portaria'] }}</span>
   </a>
 
-  <a href="/chamados?dept={{ 'Financeiro'|urlencode }}&status={{ status_atual }}"
-    class="wf-dept-pill wf-dept-pill-financeiro {% if dept_atual == 'Financeiro' %}active{% endif %}"
-    title="Demandas de notas fiscais de peças, diesel e conciliação de repasses tarifários">
-    <i class="fa-solid fa-wallet"></i> Financeiro
-    <span class="wf-pill-badge">{{ dept_counts['Financeiro'] }}</span>
+  <a href="/chamados?dept={{ 'SAC & Ouvidoria'|urlencode }}&status={{ status_atual }}"
+    class="wf-dept-pill wf-dept-pill-sac {% if dept_atual == 'SAC & Ouvidoria' %}active{% endif %}"
+    title="Demandas de atendimento ao munícipe, ouvidoria 156, reclamações de linha e retorno operacional">
+    <i class="fa-solid fa-comments"></i> SAC & Ouvidoria
+    <span class="wf-pill-badge">{{ dept_counts['SAC & Ouvidoria'] }}</span>
   </a>
 
-  <a href="/chamados?dept={{ 'DHO & Treinamento'|urlencode }}&status={{ status_atual }}"
-    class="wf-dept-pill wf-dept-pill-dho {% if dept_atual == 'DHO & Treinamento' %}active{% endif %}"
-    title="Ajustes de ponto eletrônico, cursos obrigatórios de CNH, integração e direção defensiva">
-    <i class="fa-solid fa-graduation-cap"></i> DHO & Treinamento
-    <span class="wf-pill-badge">{{ dept_counts['DHO & Treinamento'] }}</span>
+  <a href="/chamados?dept={{ 'Sinistros & Ocorrência Operacional'|urlencode }}&status={{ status_atual }}"
+    class="wf-dept-pill wf-dept-pill-sinistros {% if dept_atual == 'Sinistros & Ocorrência Operacional' %}active{% endif %}"
+    title="Avarias, colisões, laudos periciais, funilaria e ocorrências operacionais de segurança viária">
+    <i class="fa-solid fa-car-burst"></i> Sinistros & Ocorrência Operacional
+    <span class="wf-pill-badge">{{ dept_counts['Sinistros & Ocorrência Operacional'] }}</span>
+  </a>
+
+  <a href="/chamados?dept={{ 'Achados & Perdidos'|urlencode }}&status={{ status_atual }}"
+    class="wf-dept-pill wf-dept-pill-achados {% if dept_atual == 'Achados & Perdidos' %}active{% endif %}"
+    title="Solicitações de verificação, custódia na guarita e devolução de pertences encontrados na frota">
+    <i class="fa-solid fa-box-open"></i> Achados & Perdidos
+    <span class="wf-pill-badge">{{ dept_counts['Achados & Perdidos'] }}</span>
+  </a>
+
+  <a href="/chamados?dept={{ 'Financeiro Integrado'|urlencode }}&status={{ status_atual }}"
+    class="wf-dept-pill wf-dept-pill-financeiro {% if dept_atual == 'Financeiro Integrado' %}active{% endif %}"
+    title="Demandas de notas fiscais de peças, diesel e conciliação de repasses tarifários">
+    <i class="fa-solid fa-wallet"></i> Financeiro Integrado
+    <span class="wf-pill-badge">{{ dept_counts['Financeiro Integrado'] }}</span>
   </a>
 </div>
 

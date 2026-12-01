@@ -848,17 +848,32 @@ def classificar_departamento_chamado(item):
     orig = (item.get("departamento_origem") or "").strip()
     veiculo = item.get("prefixo_veiculo")
     
-    # 1. Financeiro (Contas a Pagar / Receber)
-    if dest in ("Contas a Pagar", "Contas a Receber", "Financeiro") or orig in ("Contas a Pagar", "Contas a Receber", "Financeiro"):
-        return "Financeiro"
-    # 2. DHO & Treinamento (RH, Ponto, Treinamento, Integração)
-    if dest in ("RH", "Treinamento", "DHO") or orig in ("RH", "Treinamento", "DHO"):
+    # 1. SAC & Ouvidoria
+    if dest in ("SAC", "SAC & Ouvidoria", "SAC & Ouvidoria 156", "Ouvidoria") or orig in ("SAC", "SAC & Ouvidoria", "SAC & Ouvidoria 156", "Ouvidoria"):
+        return "SAC & Ouvidoria"
+    # 2. Sinistros & Ocorrência Operacional
+    if dest in ("Sinistros", "Sinistros & B.O.", "Sinistros & Ocorrência Operacional", "Sinistros & Ocorrencia Operacional", "Ocorrência Operacional") or orig in ("Sinistros", "Sinistros & B.O.", "Sinistros & Ocorrência Operacional"):
+        return "Sinistros & Ocorrência Operacional"
+    # 3. Achados & Perdidos
+    if dest in ("Achados & Perdidos", "Achados", "Custódia") or orig in ("Achados & Perdidos", "Achados"):
+        return "Achados & Perdidos"
+    # 4. Telemetria Avançada
+    if dest in ("Telemetria", "Telemetria Avançada", "CAN") or orig in ("Telemetria", "Telemetria Avançada"):
+        return "Telemetria Avançada"
+    # 5. Frota CCO
+    if dest in ("CCO", "Frota CCO", "Tráfego") or orig in ("CCO", "Frota CCO", "Tráfego"):
+        return "Frota CCO"
+    # 6. Financeiro Integrado (Contas a Pagar / Receber)
+    if dest in ("Contas a Pagar", "Contas a Receber", "Financeiro", "Financeiro Integrado") or orig in ("Contas a Pagar", "Contas a Receber", "Financeiro", "Financeiro Integrado"):
+        return "Financeiro Integrado"
+    # 7. DHO & Treinamento (RH, Ponto, Treinamento, Integração)
+    if dest in ("RH", "Treinamento", "DHO", "DHO & Treinamento") or orig in ("RH", "Treinamento", "DHO", "DHO & Treinamento"):
         return "DHO & Treinamento"
-    # 3. Oficina & Manutenção (Manutenção mecânica, elétrica, vala, veículos em geral)
-    if dest in ("Manutenção", "Oficina", "Mecânica") or orig in ("Manutenção", "Oficina") or veiculo:
+    # 8. Oficina & Manutenção (Manutenção mecânica, elétrica, vala, veículos em geral)
+    if dest in ("Manutenção", "Oficina", "Mecânica", "Oficina & Manutenção", "Oficina e Manutenção") or orig in ("Manutenção", "Oficina", "Oficina & Manutenção", "Oficina e Manutenção") or veiculo:
         return "Oficina & Manutenção"
-    # 4. Garagem & Portaria (Pátio, portaria, manutenção predial da garagem)
-    if dest in ("Garagem", "Portaria", "Pátio", "Gerente Administrativo", "Administrativo") or orig in ("Garagem", "Portaria", "Pátio"):
+    # 9. Garagem & Portaria (Pátio, portaria, manutenção predial da garagem)
+    if dest in ("Garagem", "Portaria", "Pátio", "Garagem & Portaria", "Gerente Administrativo", "Administrativo") or orig in ("Garagem", "Portaria", "Pátio", "Garagem & Portaria"):
         return "Garagem & Portaria"
         
     return "Oficina & Manutenção"
@@ -877,15 +892,24 @@ def chamados_view():
     # Se não houver parâmetro ?dept= na URL, direciona automaticamente para o departamento do usuário!
     if "dept" in request.args:
         dept_filter = request.args.get("dept", "Todos")
+        # Compatibilidade com nomes antigos
+        if dept_filter == "Financeiro":
+            dept_filter = "Financeiro Integrado"
+        elif dept_filter in ("Oficina e Manutenção", "Manutenção"):
+            dept_filter = "Oficina & Manutenção"
+        elif dept_filter in ("Sinistros & B.O.", "Sinistros & Ocorrencia Operacional"):
+            dept_filter = "Sinistros & Ocorrência Operacional"
     else:
         if user_login in ("manutencao",):
             dept_filter = "Oficina & Manutenção"
         elif user_login in ("garagem", "portaria"):
             dept_filter = "Garagem & Portaria"
         elif user_login in ("financeiro",):
-            dept_filter = "Financeiro"
+            dept_filter = "Financeiro Integrado"
         elif user_login in ("dho",):
             dept_filter = "DHO & Treinamento"
+        elif user_login in ("cco", "frota.cco"):
+            dept_filter = "Frota CCO"
         elif user_login in ("gerente.operacional",):
             # Gerente operacional foca principalmente na Oficina & Vala para manter a tela limpa
             dept_filter = "Oficina & Manutenção"
@@ -904,13 +928,18 @@ def chamados_view():
     now = datetime.now()
     chamados_processados_todos = []
     
-    # Contadores de cada departamento
+    # Contadores de cada departamento (9 áreas oficiais + Todos)
     dept_counts = {
         "Todos": 0,
+        "DHO & Treinamento": 0,
+        "Frota CCO": 0,
+        "Telemetria Avançada": 0,
         "Oficina & Manutenção": 0,
         "Garagem & Portaria": 0,
-        "Financeiro": 0,
-        "DHO & Treinamento": 0
+        "SAC & Ouvidoria": 0,
+        "Sinistros & Ocorrência Operacional": 0,
+        "Achados & Perdidos": 0,
+        "Financeiro Integrado": 0
     }
     
     for r in chamados_raw:
@@ -920,10 +949,10 @@ def chamados_view():
         
         # Ícones e cores para identificação visual limpa
         if grupo == "Oficina & Manutenção":
-            item["dept_icone"] = "fa-wrench"
+            item["dept_icone"] = "fa-screwdriver-wrench"
             item["dept_cor"] = "#0284c7"
             item["dept_bg"] = "#f0f9ff"
-        elif grupo == "Financeiro":
+        elif grupo == "Financeiro Integrado":
             item["dept_icone"] = "fa-wallet"
             item["dept_cor"] = "#059669"
             item["dept_bg"] = "#ecfdf5"
@@ -935,6 +964,26 @@ def chamados_view():
             item["dept_icone"] = "fa-warehouse"
             item["dept_cor"] = "#d97706"
             item["dept_bg"] = "#fffbeb"
+        elif grupo == "Frota CCO":
+            item["dept_icone"] = "fa-tower-broadcast"
+            item["dept_cor"] = "#0369a1"
+            item["dept_bg"] = "#e0f2fe"
+        elif grupo == "Telemetria Avançada":
+            item["dept_icone"] = "fa-gauge-high"
+            item["dept_cor"] = "#0ea5e9"
+            item["dept_bg"] = "#f0f9ff"
+        elif grupo == "SAC & Ouvidoria":
+            item["dept_icone"] = "fa-comments"
+            item["dept_cor"] = "#ea580c"
+            item["dept_bg"] = "#fff7ed"
+        elif grupo == "Sinistros & Ocorrência Operacional":
+            item["dept_icone"] = "fa-car-burst"
+            item["dept_cor"] = "#dc2626"
+            item["dept_bg"] = "#fef2f2"
+        elif grupo == "Achados & Perdidos":
+            item["dept_icone"] = "fa-box-open"
+            item["dept_cor"] = "#0d9488"
+            item["dept_bg"] = "#f0fdfa"
         else:
             item["dept_icone"] = "fa-tag"
             item["dept_cor"] = "#475569"
@@ -1082,17 +1131,82 @@ def chamados_view():
             "col_janela": "PRAZO / PREVISÃO",
             "col_aprov": "STATUS GESTÃO"
         },
-        "Financeiro": {
-            "eyebrow": "FLUXO FINANCEIRO DE FORNECEDORES & FATURAMENTO",
-            "titulo": "Gestão Financeira, Contas a Pagar & Repasses",
+        "Financeiro Integrado": {
+            "eyebrow": "FLUXO FINANCEIRO INTEGRADO DE FORNECEDORES & FATURAMENTO",
+            "titulo": "Gestão Financeira Integrada, Contas a Pagar & Repasses",
             "subtitulo": "Controle de notas fiscais de diesel S-10, peças de manutenção mecânica e conciliação de repasses tarifários.",
-            "banner_tag": "FINANCEIRO & CONTROLADORIA",
+            "banner_tag": "FINANCEIRO INTEGRADO",
             "banner_texto": "Faturas de diesel e peças com aprovação da diretoria e conferência contábil para liberação de pagamento e quitação.",
             "col_os": "PROTOCOLO / FATURA",
             "col_indisp": "DIAS PENDENTE",
             "col_defeito": "DESCRIÇÃO DA FATURA / TÍTULO",
             "col_solic": "SOLICITANTE / RESP",
             "col_janela": "VENCIMENTO / PRAZO",
+            "col_aprov": "STATUS GESTÃO"
+        },
+        "Frota CCO": {
+            "eyebrow": "CENTRO DE CONTROLE OPERACIONAL (CCO) & TRÁFEGO",
+            "titulo": "Chamados & Ocorrências da Frota CCO",
+            "subtitulo": "Demandas de escala, cumprimento de headway, desvios de itinerário, alocação de reservas e suporte em linha.",
+            "banner_tag": "FROTA CCO & TRÁFEGO",
+            "banner_texto": "Ocorrências monitoradas pelo Centro de Controle Operacional para manter o SLA de pontualidade das linhas municipais.",
+            "col_os": "PROTOCOLO / CARRO",
+            "col_indisp": "TEMPO ABERTO",
+            "col_defeito": "OCORRÊNCIA CCO & LINHA",
+            "col_solic": "SOLICITANTE / FISCAL",
+            "col_janela": "JANELA OPERACIONAL",
+            "col_aprov": "STATUS GESTÃO"
+        },
+        "Telemetria Avançada": {
+            "eyebrow": "TELEMETRIA CAN, SENSORES & CONSUMO DE FROTA",
+            "titulo": "Ordens & Alertas de Telemetria Avançada",
+            "subtitulo": "Acompanhamento de eventos de rede CAN, sensores embarcados, excesso de velocidade/RPM e anomalias de consumo.",
+            "banner_tag": "TELEMETRIA CAN",
+            "banner_texto": "Alertas de telemetria embarcada convertidos em chamados técnicos para calibragem, manutenção preditiva ou reciclagem de condução.",
+            "col_os": "PROTOCOLO / CAN",
+            "col_indisp": "TEMPO ABERTO",
+            "col_defeito": "EVENTO TELEMETRIA & PARÂMETRO",
+            "col_solic": "ORIGEM / ANALISTA",
+            "col_janela": "PRAZO VERIFICAÇÃO",
+            "col_aprov": "STATUS GESTÃO"
+        },
+        "SAC & Ouvidoria": {
+            "eyebrow": "ATENDIMENTO AO MUNÍCIPE & OUVIDORIA 156",
+            "titulo": "Chamados Integrados de SAC & Ouvidoria",
+            "subtitulo": "Tratativas operacionais originadas de reclamações de passageiros, 156 da Prefeitura, CRC e fiscalização de linhas.",
+            "banner_tag": "SAC & OUVIDORIA",
+            "banner_texto": "Chamados vinculados ao atendimento ao munícipe com parecer exclusivo da Gerência Operacional e Diretoria.",
+            "col_os": "PROTOCOLO / SAC",
+            "col_indisp": "TEMPO SLA",
+            "col_defeito": "MANIFESTAÇÃO & TRATATIVA",
+            "col_solic": "SOLICITANTE / CANAL",
+            "col_janela": "PRAZO RESPOSTA",
+            "col_aprov": "STATUS GESTÃO"
+        },
+        "Sinistros & Ocorrência Operacional": {
+            "eyebrow": "SEGURANÇA VIÁRIA, SINISTROS & OCORRÊNCIA OPERACIONAL",
+            "titulo": "Chamados de Sinistros & Ocorrência Operacional",
+            "subtitulo": "Gestão de avarias, colisões, funilaria, laudos periciais, acionamento jurídico e liberações pós-sinistro.",
+            "banner_tag": "SINISTROS & OCORRÊNCIAS",
+            "banner_texto": "Demandas de reparo, perícia e aprovação diretiva vinculadas a sinistros e ocorrências operacionais em via pública.",
+            "col_os": "PROTOCOLO / VEÍCULO",
+            "col_indisp": "DIAS INDISPONÍVEIS",
+            "col_defeito": "OCORRÊNCIA & AVARIA",
+            "col_solic": "SOLICITANTE / PERITO",
+            "col_janela": "PREVISÃO REPARO",
+            "col_aprov": "STATUS GESTÃO"
+        },
+        "Achados & Perdidos": {
+            "eyebrow": "GUARITA & CUSTÓDIA DE ITENS ENCONTRADOS NA FROTA",
+            "titulo": "Chamados de Achados & Perdidos",
+            "subtitulo": "Verificação de pertences esquecidos em veículos, acionamento de linha/garagem e protocolos de devolução.",
+            "banner_tag": "ACHADOS & PERDIDOS",
+            "banner_texto": "Solicitações de rastreamento e custódia de objetos encontrados nos ônibus com controle na Portaria Central.",
+            "col_os": "PROTOCOLO / ITEM",
+            "col_indisp": "TEMPO CUSTÓDIA",
+            "col_defeito": "DESCRIÇÃO DO OBJETO & LINHA",
+            "col_solic": "SOLICITANTE / PORTARIA",
+            "col_janela": "PRAZO VERIFICAÇÃO",
             "col_aprov": "STATUS GESTÃO"
         },
         "Garagem & Portaria": {
@@ -1153,7 +1267,7 @@ def chamados_view():
             {"titulo": "Em Análise RH", "valor": em_analise, "sub": "Equipe tratando", "icone": "fa-user-clock", "cor": "#6366f1", "link": "/chamados?dept=" + urllib.parse.quote(dept_filter) + "&status=Em+Execução+na+Vala", "is_active": (status_filter == "Em Execução na Vala")},
             {"titulo": "Regularizados", "valor": concluidos, "sub": "Lançados na Folha", "icone": "fa-circle-check", "cor": "#10b981", "link": "/chamados?dept=" + urllib.parse.quote(dept_filter) + "&status=Concluído", "is_active": (status_filter == "Concluído")},
         ]
-    elif dept_filter == "Financeiro":
+    elif dept_filter == "Financeiro Integrado":
         pagar_count = len([ch for ch in chamados_filtrados_dept if ch.get("departamento_destino") == "Contas a Pagar" or "diesel" in (ch.get("titulo","")+ch.get("descricao","")).lower() or "nota fiscal" in (ch.get("titulo","")+ch.get("descricao","")).lower()])
         receber_count = len([ch for ch in chamados_filtrados_dept if ch.get("departamento_destino") == "Contas a Receber" or "repasse" in (ch.get("titulo","")+ch.get("descricao","")).lower() or "tarifa" in (ch.get("titulo","")+ch.get("descricao","")).lower()])
         em_conciliacao = len([ch for ch in chamados_filtrados_dept if ch.get("status") in ("Em Atendimento", "Em Execução na Vala")])

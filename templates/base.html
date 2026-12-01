@@ -143,7 +143,7 @@
         <a href="{{ url_for('sinistros_view') }}" class="nav-item {% if '/sinistros' in request.path %}active{% endif %}"
           onclick="closeSidebarOnMobile()">
           <i class="fa-solid fa-car-burst"></i>
-          <span>Sinistros & B.O.</span>
+          <span>Sinistros & Ocorrência Operacional</span>
           {% if sinistros_pendentes_count and sinistros_pendentes_count > 0 %}
           <span class="nav-count" style="background: #ef4444; color: #fff;">{{ sinistros_pendentes_count }}</span>
           {% endif %}
@@ -378,16 +378,15 @@
             <div class="form-group">
               <label class="form-label">Departamento de Destino</label>
               <select name="departamento_destino" class="form-select" required>
-                <option value="Manutenção">Manutenção (Oficina)</option>
-                <option value="Garagem">Garagem (Pátio)</option>
-                <option value="Gerente Operacional">Gerente Operacional</option>
-                <option value="Portaria">Portaria (Guarita)</option>
-                <option value="RH">RH</option>
-                <option value="Treinamento">Treinamento</option>
-                <option value="Contas a Pagar">Contas a Pagar</option>
-                <option value="Contas a Receber">Contas a Receber</option>
-                <option value="Diretor de Operações">Diretor de Operações</option>
-                <option value="Gerente Administrativo">Gerente Administrativo</option>
+                <option value="Oficina & Manutenção">Oficina & Manutenção</option>
+                <option value="DHO & Treinamento">DHO & Treinamento</option>
+                <option value="Frota CCO">Frota CCO</option>
+                <option value="Telemetria Avançada">Telemetria Avançada</option>
+                <option value="Garagem & Portaria">Garagem & Portaria</option>
+                <option value="SAC & Ouvidoria">SAC & Ouvidoria</option>
+                <option value="Sinistros & Ocorrência Operacional">Sinistros & Ocorrência Operacional</option>
+                <option value="Achados & Perdidos">Achados & Perdidos</option>
+                <option value="Financeiro Integrado">Financeiro Integrado</option>
               </select>
             </div>
             <div class="form-group">
@@ -401,8 +400,8 @@
           </div>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
             <div class="form-group">
-              <label class="form-label">Prefixo do Veículo</label>
-              <input type="text" name="prefixo_veiculo" class="form-input" placeholder="Ex: 1012" required>
+              <label class="form-label">Prefixo do Veículo (opcional)</label>
+              <input type="text" name="prefixo_veiculo" class="form-input" placeholder="Ex: 1012 (se aplicável)">
             </div>
             <div class="form-group">
               <label class="form-label">Linha de Operação</label>
