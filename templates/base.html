@@ -215,19 +215,11 @@
         </a>
         {% endif %}
 
-        {% if current_user.is_admin or 'financeiro' in current_user.allowed_routes %}
-        <a href="{{ url_for('financeiro_view') }}"
-          class="nav-item {% if '/financeiro' in request.path %}active{% endif %}" onclick="closeSidebarOnMobile()">
-          <i class="fa-solid fa-wallet"></i>
-          <span>Financeiro Integrado</span>
-        </a>
-        {% endif %}
-
         {% if current_user.is_admin or 'colaboradores' in current_user.allowed_routes %}
         <a href="{{ url_for('colaboradores_view') }}"
           class="nav-item {% if '/colaboradores' in request.path %}active{% endif %}" onclick="closeSidebarOnMobile()">
           <i class="fa-solid fa-users"></i>
-          <span>Colaboradores (60)</span>
+          <span>Colaboradores ({{ total_colaboradores_count|default(60) }})</span>
         </a>
         {% endif %}
 
@@ -404,10 +396,10 @@
       <span>Portaria</span>
     </a>
     {% endif %}
-    {% if current_user.is_admin or 'financeiro' in current_user.allowed_routes %}
-    <a href="{{ url_for('financeiro_view') }}" class="nav-btn {% if '/financeiro' in request.path %}active{% endif %}">
-      <i class="fa-solid fa-wallet"></i>
-      <span>Financeiro</span>
+    {% if current_user.is_admin or 'bilhetagem' in current_user.allowed_routes %}
+    <a href="{{ url_for('bilhetagem_view') }}" class="nav-btn {% if '/bilhetagem' in request.path %}active{% endif %}">
+      <i class="fa-solid fa-ticket"></i>
+      <span>Bilhetagem</span>
     </a>
     {% endif %}
   </nav>

@@ -79,8 +79,8 @@ def get_user_access_policy(user):
     if "Contas" in dept or role == "Financeiro" or login == "financeiro":
         return {
             "is_admin": False,
-            "default_route": "financeiro_view",
-            "allowed_routes": ["financeiro", "chamados", "abastecimento", "bilhetagem", "compliance"]
+            "default_route": "bilhetagem_view",
+            "allowed_routes": ["chamados", "abastecimento", "bilhetagem", "compliance"]
         }
         
     # PADRÃO
@@ -695,6 +695,11 @@ def inject_global_metrics():
             compliance_alertas = docs_al + multas_al
         except Exception:
             compliance_alertas = 0
+        try:
+            cursor.execute("SELECT COUNT(*) FROM usuarios WHERE status = 'Ativo'")
+            total_colabs_ativo = cursor.fetchone()[0]
+        except Exception:
+            total_colabs_ativo = 60
         conn.close()
         return {
             'current_user': current_user,
@@ -707,7 +712,8 @@ def inject_global_metrics():
             'abastecimento_alertas_count': abast_alertas,
             'escala_alertas_count': escala_alertas,
             'pneus_pecas_alertas_count': pneus_pecas_alertas,
-            'compliance_alertas_count': compliance_alertas
+            'compliance_alertas_count': compliance_alertas,
+            'total_colaboradores_count': total_colabs_ativo
         }
     except Exception:
         return {
@@ -2102,47 +2108,7 @@ def portaria_view():
 
 @app.route("/financeiro")
 def financeiro_view():
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM financeiro_integracao ORDER BY id DESC")
-    lancamentos = cursor.fetchall()
-    
-    cursor.execute("""
-    SELECT origem_area, tipo, SUM(valor) as total 
-    FROM financeiro_integracao 
-    GROUP BY origem_area, tipo
-    ORDER BY total DESC
-    """)
-    totais_por_origem = cursor.fetchall()
-
-    total_pagar = sum(float(l["valor"] or 0.0) for l in lancamentos if l["tipo"] == "Pagar")
-    total_receber = sum(float(l["valor"] or 0.0) for l in lancamentos if l["tipo"] == "Receber")
-    pendentes = sum(1 for l in lancamentos if l["status"] == "Pendente")
-
-    try:
-        dt30 = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
-        cursor.execute("SELECT COALESCE(SUM(valor_total), 0) FROM abastecimento_lancamentos WHERE substr(data_hora,1,10) >= ?", (dt30,))
-        diesel_mes = float(cursor.fetchone()[0] or 0.0)
-    except Exception:
-        diesel_mes = 0.0
-
-    try:
-        cursor.execute("SELECT COALESCE(SUM(receita_total), 0) FROM bilhetagem_diaria")
-        bilhetagem_7d = float(cursor.fetchone()[0] or 0.0)
-    except Exception:
-        bilhetagem_7d = 0.0
-
-    kpis = {
-        "total_pagar": round(total_pagar, 2),
-        "total_receber": round(total_receber, 2),
-        "saldo": round(total_receber - total_pagar, 2),
-        "diesel_mes": round(diesel_mes, 2),
-        "bilhetagem_7d": round(bilhetagem_7d, 2),
-        "pendentes": pendentes
-    }
-    
-    conn.close()
-    return render_template("financeiro.html", lancamentos=lancamentos, totais=totais_por_origem, kpis=kpis, pode_aprovar=user_can_approve_os(session))
+    return redirect(url_for("dashboard"))
 
 @app.route("/financeiro/novo", methods=["POST"])
 def financeiro_novo():
@@ -2195,30 +2161,69 @@ def emails_view():
     conn.close()
     return render_template("emails.html", emails=emails)
 
+def _avaliar_venc_doc(data_str, hoje_date):
+    if not data_str or not str(data_str).strip():
+        return {"estado": "na", "dias": None}
+    dt = parse_date_safe(data_str)
+    if not dt:
+        return {"estado": "na", "dias": None}
+    diff = (dt.date() - hoje_date).days
+    if diff < 0:
+        return {"estado": "vencido", "dias": diff}
+    elif diff <= 30:
+        return {"estado": "alerta", "dias": diff}
+    return {"estado": "ok", "dias": diff}
+
 @app.route("/colaboradores")
 def colaboradores_view():
     conn = get_db()
     cursor = conn.cursor()
     dept = request.args.get("dept", "Todos")
+    filtro = request.args.get("filtro", "Todos")
+    hoje_date = datetime.now().date()
     
-    cursor.execute("SELECT * FROM usuarios ORDER BY departamento ASC, nome ASC")
-    todos = cursor.fetchall()
-    lista_depts = sorted(list({u["departamento"] for u in todos if u["departamento"]}))
+    cursor.execute("SELECT * FROM usuarios ORDER BY (status = 'Ativo') DESC, departamento ASC, nome ASC")
+    raw_todos = [dict(u) for u in cursor.fetchall()]
+    lista_depts = sorted(list({u["departamento"] for u in raw_todos if u.get("departamento")}))
 
+    docs_vencidos = 0
+    docs_alerta = 0
+    todos = []
+    for u in raw_todos:
+        u["cnh_info"] = _avaliar_venc_doc(u.get("cnh_vencimento"), hoje_date)
+        u["tox_info"] = _avaliar_venc_doc(u.get("toxicologico_vencimento"), hoje_date)
+        u["cur_info"] = _avaliar_venc_doc(u.get("curso_coletivo_vencimento"), hoje_date)
+        estados = [u["cnh_info"]["estado"], u["tox_info"]["estado"], u["cur_info"]["estado"]]
+        u["tem_vencido"] = ("vencido" in estados)
+        u["tem_alerta"] = ("alerta" in estados)
+        if (u.get("status") or "") == "Ativo":
+            docs_vencidos += sum(1 for st in estados if st == "vencido")
+            docs_alerta += sum(1 for st in estados if st == "alerta")
+        todos.append(u)
+
+    colaboradores = todos
     if dept != "Todos":
-        colaboradores = [u for u in todos if u["departamento"] == dept]
-    else:
-        colaboradores = todos
+        colaboradores = [u for u in colaboradores if u.get("departamento") == dept]
+    if filtro == "Ativos":
+        colaboradores = [u for u in colaboradores if (u.get("status") or "") == "Ativo"]
+    elif filtro == "Inativos":
+        colaboradores = [u for u in colaboradores if (u.get("status") or "") != "Ativo"]
+    elif filtro == "Alertas":
+        colaboradores = [u for u in colaboradores if u["tem_vencido"] or u["tem_alerta"]]
 
+    ativos_cnt = sum(1 for u in todos if (u.get("status") or "") == "Ativo")
     kpis_colab = {
         "total": len(todos),
-        "ativos": sum(1 for u in todos if (u["status"] or "") == "Ativo"),
+        "ativos": ativos_cnt,
+        "inativos": len(todos) - ativos_cnt,
         "setores": len(lista_depts),
-        "operacao": sum(1 for u in todos if u["departamento"] in ("Gerente Operacional", "Tráfego", "Garagem", "Portaria", "Diretor de Operações")),
-        "oficina": sum(1 for u in todos if u["departamento"] in ("Manutenção", "Oficina"))
+        "operacao": sum(1 for u in todos if u.get("departamento") in ("Gerente Operacional", "Tráfego", "Garagem", "Portaria", "Diretor de Operações")),
+        "oficina": sum(1 for u in todos if u.get("departamento") in ("Manutenção", "Oficina")),
+        "docs_vencidos": docs_vencidos,
+        "docs_alerta": docs_alerta,
     }
     conn.close()
-    return render_template("colaboradores.html", colaboradores=colaboradores, dept_sel=dept, kpis_colab=kpis_colab, lista_depts=lista_depts)
+    return render_template("colaboradores.html", colaboradores=colaboradores, dept_sel=dept, filtro_sel=filtro, kpis_colab=kpis_colab, lista_depts=lista_depts)
 
 @app.route("/colaboradores/novo", methods=["POST"])
 def colaboradores_novo():
@@ -2229,6 +2234,10 @@ def colaboradores_novo():
     cargo = (f.get("cargo") or "").strip()
     email = (f.get("email") or "").strip().lower()
     telefone = (f.get("telefone") or "").strip()
+    cnh_cat = (f.get("cnh_categoria") or "").strip()
+    cnh_venc = (f.get("cnh_vencimento") or "").strip()
+    tox_venc = (f.get("toxicologico_vencimento") or "").strip()
+    cur_venc = (f.get("curso_coletivo_vencimento") or "").strip()
     if not matricula or not nome or not email:
         flash("Preencha matrícula, nome e e-mail do colaborador.", "danger")
         return redirect(url_for("colaboradores_view"))
@@ -2236,15 +2245,58 @@ def colaboradores_novo():
     conn = get_db()
     try:
         conn.execute("""
-            INSERT INTO usuarios (matricula, nome, cargo, departamento, email, telefone, status, perfil_acesso, login_usuario, senha)
-            VALUES (?, ?, ?, ?, ?, ?, 'Ativo', 'Operacional', ?, '123456')
-        """, (matricula, nome, cargo, departamento, email, telefone, login_u))
+            INSERT INTO usuarios (
+                matricula, nome, cargo, departamento, email, telefone, status, perfil_acesso,
+                login_usuario, senha, cnh_categoria, cnh_vencimento, toxicologico_vencimento, curso_coletivo_vencimento
+            ) VALUES (?, ?, ?, ?, ?, ?, 'Ativo', 'Operacional', ?, '123456', ?, ?, ?, ?)
+        """, (matricula, nome, cargo, departamento, email, telefone, login_u, cnh_cat, cnh_venc, tox_venc, cur_venc))
         conn.commit()
         flash(f"Colaborador {nome} ({matricula}) cadastrado com sucesso!", "success")
     except Exception as e:
         flash(f"Erro ao cadastrar colaborador: {e}", "danger")
     finally:
         conn.close()
+    return redirect(url_for("colaboradores_view"))
+
+@app.route("/colaboradores/editar/<int:user_id>", methods=["POST"])
+def colaboradores_editar(user_id):
+    f = request.form
+    matricula = (f.get("matricula") or "").strip().upper()
+    nome = (f.get("nome") or "").strip()
+    departamento = (f.get("departamento") or "").strip()
+    cargo = (f.get("cargo") or "").strip()
+    email = (f.get("email") or "").strip().lower()
+    telefone = (f.get("telefone") or "").strip()
+    status = (f.get("status") or "Ativo").strip()
+    cnh_cat = (f.get("cnh_categoria") or "").strip()
+    cnh_venc = (f.get("cnh_vencimento") or "").strip()
+    tox_venc = (f.get("toxicologico_vencimento") or "").strip()
+    cur_venc = (f.get("curso_coletivo_vencimento") or "").strip()
+
+    conn = get_db()
+    try:
+        conn.execute("""
+            UPDATE usuarios
+            SET matricula = ?, nome = ?, departamento = ?, cargo = ?, email = ?, telefone = ?,
+                status = ?, cnh_categoria = ?, cnh_vencimento = ?, toxicologico_vencimento = ?, curso_coletivo_vencimento = ?
+            WHERE id = ?
+        """, (matricula, nome, departamento, cargo, email, telefone, status, cnh_cat, cnh_venc, tox_venc, cur_venc, user_id))
+        conn.commit()
+        flash(f"Dados e vencimentos de {nome} atualizados com sucesso!", "success")
+    except Exception as e:
+        flash(f"Erro ao atualizar colaborador: {e}", "danger")
+    finally:
+        conn.close()
+    return redirect(url_for("colaboradores_view"))
+
+@app.route("/colaboradores/status/<int:user_id>", methods=["POST"])
+def colaboradores_status(user_id):
+    novo_st = request.form.get("novo_status", "Inativo")
+    conn = get_db()
+    conn.execute("UPDATE usuarios SET status = ? WHERE id = ?", (novo_st, user_id))
+    conn.commit()
+    conn.close()
+    flash(f"Colaborador #{user_id} alterado para '{novo_st}'.", "success")
     return redirect(url_for("colaboradores_view"))
 
 # ==================== ENDPOINTS DE API (AÇÕES) ====================
@@ -2640,14 +2692,15 @@ def api_ajustar_ponto():
 @app.route("/api/portaria/registrar", methods=["POST"])
 def api_portaria_registrar():
     data = request.form
-    prefixo = data.get("prefixo_veiculo")
-    linha = data.get("linha")
-    motorista = data.get("motorista_nome", "Motorista de Escala")
-    porteiro = data.get("porteiro_nome", "Porteiro Plantão")
-    tipo = data.get("tipo_movimento", "Saída Garagem")
-    km = int(data.get("km_registro", 145000) or 145000)
-    combustivel = data.get("nivel_combustivel", "100%")
-    avaria = data.get("avaria_apontada", "Sem avarias visuais")
+    prefixo = (data.get("prefixo_veiculo") or data.get("veiculo_prefixo") or "").strip()
+    linha = (data.get("linha") or "").strip()
+    motorista = (data.get("motorista_nome") or "Motorista de Escala").strip()
+    porteiro = (data.get("porteiro_nome") or "Porteiro Plantão").strip()
+    tipo = (data.get("tipo_movimento") or data.get("tipo") or "Saída Garagem").strip()
+    km = int(float(data.get("km_registro", 145000) or 145000))
+    comb_raw = str(data.get("nivel_combustivel", "100") or "100").strip()
+    combustivel = comb_raw if "%" in comb_raw else f"{comb_raw}%"
+    avaria = (data.get("avaria_apontada") or "").strip() or "Sem avarias visuais"
     abrir_os = data.get("abrir_os_automatica") == "on"
     
     conn = get_db()
@@ -2692,6 +2745,10 @@ def api_portaria_registrar():
     
     conn.commit()
     conn.close()
+    if os_id:
+        flash(f"{tipo} do Carro {prefixo} registrada e OS automática #{os_id} aberta na Oficina!", "success")
+    else:
+        flash(f"{tipo} do Carro {prefixo} (Odômetro {km:,} km | Combustível {combustivel}) registrada com sucesso!", "success")
     return redirect(url_for("portaria_view"))
 
 @app.route("/api/oficina/atualizar", methods=["POST"])
