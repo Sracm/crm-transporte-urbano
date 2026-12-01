@@ -143,8 +143,15 @@
   }
 
   @keyframes modalIn {
-    from { opacity: 0; transform: scale(0.96); }
-    to { opacity: 1; transform: scale(1); }
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
   }
 
   .modal-head {
@@ -189,7 +196,8 @@
     <div class="eyebrow"><i class="fa-solid fa-car-burst"></i> SEGURANÇA VIÁRIA & GESTÃO DE ACIDENTES (BOO)</div>
     <h1 style="font-size: 22px; margin-bottom: 4px;">Sinistros & Ocorrência Operacional</h1>
     <p style="font-size: 12.5px; margin: 0; color: #475569;">
-      Registro de abalroamentos, laudos periciais de tráfego, orçamentos de funilaria e cobrança de terceiros com aprovação da Diretoria.
+      Registro de abalroamentos, laudos periciais de tráfego, orçamentos de funilaria e cobrança de terceiros com
+      aprovação da Diretoria.
     </p>
   </div>
 
@@ -259,19 +267,25 @@
 </div>
 
 <!-- AVISO DE REGRA OPERACIONAL -->
-<div class="demo-banner" style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 10px 14px; margin-bottom: 14px; border-radius: 8px;">
-  <span class="demo-label" style="background: #0f172a; color: #fff; font-size: 10.5px;"><span></span> PROTOCOLO DE SINISTRO</span>
+<div class="demo-banner"
+  style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 10px 14px; margin-bottom: 14px; border-radius: 8px;">
+  <span class="demo-label" style="background: #0f172a; color: #fff; font-size: 10.5px;"><span></span> PROTOCOLO DE
+    SINISTRO</span>
   <p style="font-size: 12px; margin: 0; color: #475569;">
-    Todo abalroamento em via pública requer registro fotográfico e boletim pericial interno. A autorização para abertura de OS na oficina de funilaria e cobrança de terceiros é <strong>exclusiva da Diretoria e Gerente Operacional</strong>.
+    Todo abalroamento em via pública requer registro fotográfico e boletim pericial interno. A autorização para abertura
+    de OS na oficina de funilaria e cobrança de terceiros é <strong>exclusiva da Diretoria e Gerente
+      Operacional</strong>.
   </p>
 </div>
 
 <!-- TABELA DE SINISTROS -->
 <div class="panel" style="padding: 16px; border-radius: 8px;">
-  <div class="panel-heading" style="margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
+  <div class="panel-heading"
+    style="margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
     <div>
       <h2 style="font-size: 16px; margin: 0;">Fila de Sinistros & Abalroamentos (B.O. Operacional)</h2>
-      <p style="font-size: 11.5px; color: #64748b; margin-top: 2px;">Ocorrências operacionais da frota em vias de Itaquaquecetuba.</p>
+      <p style="font-size: 11.5px; color: #64748b; margin-top: 2px;">Ocorrências operacionais da frota em vias de
+        Itaquaquecetuba.</p>
     </div>
     <div class="search-field" style="max-width: 300px;">
       <i class="fa-solid fa-magnifying-glass"></i>
@@ -310,7 +324,8 @@
 
           <!-- 2. VEÍCULO / CONDUTOR -->
           <td style="padding: 12px;">
-            <span style="background: #e0f2fe; color: #0284c7; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 700;">
+            <span
+              style="background: #e0f2fe; color: #0284c7; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 700;">
               <i class="fa-solid fa-bus"></i> {{ s.prefixo_veiculo }} ({{ s.placa }})
             </span>
             <div style="font-size: 11px; font-weight: 600; color: #334155; margin-top: 4px;">{{ s.linha }}</div>
@@ -327,7 +342,8 @@
               <i class="fa-solid fa-map-pin"></i> {{ s.local_acidente }}
             </div>
             {% if s.dados_terceiro %}
-            <div style="font-size: 10px; color: #b45309; margin-top: 3px; background: #fffbeb; padding: 2px 6px; border-radius: 4px;">
+            <div
+              style="font-size: 10px; color: #b45309; margin-top: 3px; background: #fffbeb; padding: 2px 6px; border-radius: 4px;">
               <strong>Terceiro:</strong> {{ s.dados_terceiro }}
             </div>
             {% endif %}
@@ -344,7 +360,8 @@
             {% endif %}
 
             <div style="font-size: 10.5px; color: #64748b; margin-top: 4px;">
-              Vítimas: <strong style="color: {% if s.houve_vitimas == 'Sim' %}#dc2626{% else %}#10b981{% endif %};">{{ s.houve_vitimas }}</strong>
+              Vítimas: <strong style="color: {% if s.houve_vitimas == 'Sim' %}#dc2626{% else %}#10b981{% endif %};">{{
+                s.houve_vitimas }}</strong>
             </div>
           </td>
 
@@ -373,7 +390,8 @@
             {% endif %}
 
             {% if s.parecer_diretoria %}
-            <div style="margin-top: 6px; padding: 6px 8px; background: #f8fafc; border-left: 3px solid #dc2626; border-radius: 4px; font-size: 10.5px; color: #334155;">
+            <div
+              style="margin-top: 6px; padding: 6px 8px; background: #f8fafc; border-left: 3px solid #dc2626; border-radius: 4px; font-size: 10.5px; color: #334155;">
               <strong>Diretoria:</strong> {{ s.parecer_diretoria }}
               <div style="font-size: 9.5px; color: #64748b; margin-top: 2px;">
                 Por: {{ s.gestor_aprovador }} em {{ s.data_aprovacao }}
@@ -385,7 +403,8 @@
           <!-- 7. AÇÕES -->
           <td style="padding: 12px; text-align: center;">
             {% if pode_aprovar %}
-            <button onclick="openModalAvaliarSinistro({{ s.id }}, '{{ s.protocolo }}', '{{ s.prefixo_veiculo }}', '{{ s.motorista_nome }}', '{{ s.tipo_acidente }}')"
+            <button
+              onclick="openModalAvaliarSinistro({{ s.id }}, '{{ s.protocolo }}', '{{ s.prefixo_veiculo }}', '{{ s.motorista_nome }}', '{{ s.tipo_acidente }}')"
               style="background: #dc2626; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
               <i class="fa-solid fa-gavel"></i> Avaliar Sinistro
             </button>
@@ -407,25 +426,34 @@
   <div class="modal-card">
     <div class="modal-head" style="background: #991b1b;">
       <h3><i class="fa-solid fa-plus"></i> Registrar B.O. de Sinistro / Abalroamento</h3>
-      <button onclick="closeModalNovoSinistro()" style="background: none; border: none; color: #fca5a5; font-size: 20px; cursor: pointer;">&times;</button>
+      <button onclick="closeModalNovoSinistro()"
+        style="background: none; border: none; color: #fca5a5; font-size: 20px; cursor: pointer;">&times;</button>
     </div>
     <form action="/sinistros/novo" method="POST">
       <div class="modal-body">
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
           <div>
-            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Carro / Prefixo *</label>
-            <input type="text" name="prefixo_veiculo" required class="form-input" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;" placeholder="Ex: 5019">
+            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Carro
+              / Prefixo *</label>
+            <input type="text" name="prefixo_veiculo" required class="form-input"
+              style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;"
+              placeholder="Ex: 5019">
           </div>
           <div>
-            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Placa do Ônibus</label>
-            <input type="text" name="placa" class="form-input" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;" placeholder="Ex: FAP-2019">
+            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Placa
+              do Ônibus</label>
+            <input type="text" name="placa" class="form-input"
+              style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;"
+              placeholder="Ex: FAP-2019">
           </div>
         </div>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
           <div>
-            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Linha Operada</label>
-            <select name="linha" class="form-select" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;">
+            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Linha
+              Operada</label>
+            <select name="linha" class="form-select"
+              style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;">
               <option value="Linha 801 - Central x Term. Sul">Linha 801 - Central x Term. Sul</option>
               <option value="Linha 703 - Bairro Alto x Metrô">Linha 703 - Bairro Alto x Metrô</option>
               <option value="Linha 602 - Circular Hospitais">Linha 602 - Circular Hospitais</option>
@@ -434,15 +462,21 @@
             </select>
           </div>
           <div>
-            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Motorista Condutor *</label>
-            <input type="text" name="motorista_nome" required class="form-input" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;" placeholder="Nome do motorista">
+            <label
+              style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Motorista
+              Condutor *</label>
+            <input type="text" name="motorista_nome" required class="form-input"
+              style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;"
+              placeholder="Nome do motorista">
           </div>
         </div>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
           <div>
-            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Tipo de Acidente</label>
-            <select name="tipo_acidente" class="form-select" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;">
+            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Tipo
+              de Acidente</label>
+            <select name="tipo_acidente" class="form-select"
+              style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;">
               <option value="Abalroamento Lateral">Abalroamento Lateral</option>
               <option value="Colisão Traseira (Terceiro Bateu Atrás)">Colisão Traseira (Terceiro Bateu Atrás)</option>
               <option value="Colisão Frontal">Colisão Frontal</option>
@@ -452,8 +486,11 @@
             </select>
           </div>
           <div>
-            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Gravidade / Vítimas</label>
-            <select name="gravidade" class="form-select" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;">
+            <label
+              style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Gravidade /
+              Vítimas</label>
+            <select name="gravidade" class="form-select"
+              style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;">
               <option value="Leve">Leve (Apenas Avaria Estética)</option>
               <option value="Média">Média (Lataria / Vidros / Mecânica Leve)</option>
               <option value="Grave">Grave (Estrutural / Chassi)</option>
@@ -463,44 +500,68 @@
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
           <div>
-            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Data do Sinistro</label>
-            <input type="date" name="data_sinistro" required class="form-input" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;" value="2026-11-30">
+            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Data
+              do Sinistro</label>
+            <input type="date" name="data_sinistro" required class="form-input"
+              style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;"
+              value="2026-11-30">
           </div>
           <div>
-            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Horário</label>
-            <input type="time" name="hora_sinistro" required class="form-input" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;" value="10:00">
+            <label
+              style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Horário</label>
+            <input type="time" name="hora_sinistro" required class="form-input"
+              style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;"
+              value="10:00">
           </div>
         </div>
 
         <div style="margin-bottom: 12px;">
-          <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Local do Acidente *</label>
-          <input type="text" name="local_acidente" required class="form-input" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;" placeholder="Ex: Av. Uberaba, alt. 600 - Itaquaquecetuba">
+          <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Local do
+            Acidente *</label>
+          <input type="text" name="local_acidente" required class="form-input"
+            style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;"
+            placeholder="Ex: Av. Uberaba, alt. 600 - Itaquaquecetuba">
         </div>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
           <div>
-            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Custo Estimado de Funilaria (R$)</label>
-            <input type="number" step="0.01" name="custo_estimado" class="form-input" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;" placeholder="Ex: 850.00">
+            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Custo
+              Estimado de Funilaria (R$)</label>
+            <input type="number" step="0.01" name="custo_estimado" class="form-input"
+              style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;"
+              placeholder="Ex: 850.00">
           </div>
           <div>
-            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Nº B.O. Policial / PM</label>
-            <input type="text" name="bo_policial" class="form-input" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;" placeholder="Ex: PM-948102/2026">
+            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Nº
+              B.O. Policial / PM</label>
+            <input type="text" name="bo_policial" class="form-input"
+              style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;"
+              placeholder="Ex: PM-948102/2026">
           </div>
         </div>
 
         <div style="margin-bottom: 12px;">
-          <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Dados do Terceiro Envolvido (se houver)</label>
-          <input type="text" name="dados_terceiro" class="form-input" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;" placeholder="Modelo, placa, condutor e telefone do terceiro">
+          <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Dados do
+            Terceiro Envolvido (se houver)</label>
+          <input type="text" name="dados_terceiro" class="form-input"
+            style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;"
+            placeholder="Modelo, placa, condutor e telefone do terceiro">
         </div>
 
         <div>
-          <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Relato Circunstanciado do Fato *</label>
-          <textarea name="relato_fato" rows="3" required class="form-textarea" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;" placeholder="Descreva como ocorreu a colisão, dinâmica do tráfego e danos visíveis..."></textarea>
+          <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Relato
+            Circunstanciado do Fato *</label>
+          <textarea name="relato_fato" rows="3" required class="form-textarea"
+            style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;"
+            placeholder="Descreva como ocorreu a colisão, dinâmica do tráfego e danos visíveis..."></textarea>
         </div>
       </div>
       <div class="modal-foot">
-        <button type="button" onclick="closeModalNovoSinistro()" style="background: #e2e8f0; color: #334155; border: none; padding: 8px 14px; border-radius: 6px; font-size: 12px; cursor: pointer;">Cancelar</button>
-        <button type="submit" style="background: #dc2626; color: #ffffff; border: none; padding: 8px 16px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;">Registrar e Notificar Gestão</button>
+        <button type="button" onclick="closeModalNovoSinistro()"
+          style="background: #e2e8f0; color: #334155; border: none; padding: 8px 14px; border-radius: 6px; font-size: 12px; cursor: pointer;">Cancelar</button>
+        <button type="submit"
+          style="background: #dc2626; color: #ffffff; border: none; padding: 8px 16px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;">Registrar
+          e Notificar Gestão</button>
       </div>
     </form>
   </div>
@@ -511,19 +572,24 @@
   <div class="modal-card">
     <div class="modal-head" style="background: #991b1b;">
       <h3><i class="fa-solid fa-gavel"></i> Avaliação e Decisão da Diretoria Operacional</h3>
-      <button onclick="closeModalAvaliarSinistro()" style="background: none; border: none; color: #fca5a5; font-size: 20px; cursor: pointer;">&times;</button>
+      <button onclick="closeModalAvaliarSinistro()"
+        style="background: none; border: none; color: #fca5a5; font-size: 20px; cursor: pointer;">&times;</button>
     </div>
     <form id="formAvaliarSinistro" method="POST">
       <div class="modal-body">
-        <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px;">
+        <div
+          style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px;">
           <div style="font-size: 11px; color: #991b1b; font-weight: 700;" id="sinistroProtocoloInfo"></div>
           <div style="font-size: 12px; color: #0f172a; font-weight: 600; margin-top: 2px;" id="sinistroCarroInfo"></div>
         </div>
 
         <div style="margin-bottom: 12px;">
-          <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Decisão da Diretoria *</label>
-          <select name="status_aprovacao" class="form-select" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;">
-            <option value="Aprovado Reparo / Terceiro Notificado">Aprovado Reparo / Acionar Cobrança de Terceiro</option>
+          <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Decisão
+            da Diretoria *</label>
+          <select name="status_aprovacao" class="form-select"
+            style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;">
+            <option value="Aprovado Reparo / Terceiro Notificado">Aprovado Reparo / Acionar Cobrança de Terceiro
+            </option>
             <option value="Aprovado Reparo Interno (Sem Cobrança)">Aprovado Reparo Interno pela Concessionária</option>
             <option value="Acionamento de Seguro da Frota">Acionamento de Seguradora da Frota</option>
             <option value="Concluído / Reparo Oficina">Concluído / Reparo Funilaria Entregue</option>
@@ -531,22 +597,31 @@
         </div>
 
         <div style="margin-bottom: 12px;">
-          <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Parecer Técnico & Diretrizes da Gestão *</label>
-          <textarea name="parecer_diretoria" rows="3" required class="form-textarea" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;" placeholder="Informe a análise pericial, culpabilidade e encaminhamento do processo..."></textarea>
+          <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Parecer
+            Técnico & Diretrizes da Gestão *</label>
+          <textarea name="parecer_diretoria" rows="3" required class="form-textarea"
+            style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;"
+            placeholder="Informe a análise pericial, culpabilidade e encaminhamento do processo..."></textarea>
         </div>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
           <div>
-            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Abrir OS de Funilaria na Oficina?</label>
-            <select name="os_funilaria_aberta" class="form-select" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;">
+            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Abrir
+              OS de Funilaria na Oficina?</label>
+            <select name="os_funilaria_aberta" class="form-select"
+              style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;">
               <option value="Sim">Sim, autorizar funilaria e pintura</option>
               <option value="Não">Não (reparo postergado)</option>
             </select>
           </div>
           <div>
-            <label style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Encaminhamento DHO</label>
-            <select name="decisao_juridico" class="form-select" style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;">
-              <option value="Encaminhar Condutor para Reciclagem Direção Defensiva">Reciclagem Direção Defensiva (DHO)</option>
+            <label
+              style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Encaminhamento
+              DHO</label>
+            <select name="decisao_juridico" class="form-select"
+              style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;">
+              <option value="Encaminhar Condutor para Reciclagem Direção Defensiva">Reciclagem Direção Defensiva (DHO)
+              </option>
               <option value="Condutor Isento de Culpabilidade">Condutor Isento de Culpabilidade</option>
               <option value="Processo Administrativo Disciplinar">Processo Administrativo Disciplinar</option>
             </select>
@@ -554,8 +629,11 @@
         </div>
       </div>
       <div class="modal-foot">
-        <button type="button" onclick="closeModalAvaliarSinistro()" style="background: #e2e8f0; color: #334155; border: none; padding: 8px 14px; border-radius: 6px; font-size: 12px; cursor: pointer;">Cancelar</button>
-        <button type="submit" style="background: #991b1b; color: #ffffff; border: none; padding: 8px 16px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;">Salvar Parecer da Diretoria</button>
+        <button type="button" onclick="closeModalAvaliarSinistro()"
+          style="background: #e2e8f0; color: #334155; border: none; padding: 8px 14px; border-radius: 6px; font-size: 12px; cursor: pointer;">Cancelar</button>
+        <button type="submit"
+          style="background: #991b1b; color: #ffffff; border: none; padding: 8px 16px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;">Salvar
+          Parecer da Diretoria</button>
       </div>
     </form>
   </div>

@@ -128,6 +128,17 @@
         </a>
         {% endif %}
 
+        {% if current_user.is_admin or 'abastecimento' in current_user.allowed_routes %}
+        <a href="{{ url_for('abastecimento_view') }}" class="nav-item {% if '/abastecimento' in request.path %}active{% endif %}"
+          onclick="closeSidebarOnMobile()">
+          <i class="fa-solid fa-gas-pump"></i>
+          <span>Abastecimento da Frota</span>
+          {% if abastecimento_alertas_count and abastecimento_alertas_count > 0 %}
+          <span class="nav-count" style="background: #f59e0b; color: #fff;">{{ abastecimento_alertas_count }}</span>
+          {% endif %}
+        </a>
+        {% endif %}
+
         {% if current_user.is_admin or 'sac' in current_user.allowed_routes %}
         <a href="{{ url_for('sac_view') }}" class="nav-item {% if '/sac' in request.path %}active{% endif %}"
           onclick="closeSidebarOnMobile()">

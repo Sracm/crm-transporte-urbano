@@ -12,7 +12,10 @@ import calendar
 import urllib.parse
 from datetime import datetime, timedelta
 import random
-from flask import Flask, render_template, request, jsonify, redirect, url_for, send_from_directory, session, flash
+import io
+import csv
+from werkzeug.utils import secure_filename
+from flask import Flask, render_template, request, jsonify, redirect, url_for, send_from_directory, session, flash, Response
 
 app = Flask(__name__)
 app.config["TEMPLATES_AUTO_RELOAD"] = True
@@ -29,7 +32,7 @@ def get_user_access_policy(user):
         return {
             "is_admin": True,
             "default_route": "dashboard",
-            "allowed_routes": ["*", "dashboard", "chamados", "ponto", "cco", "telemetria", "oficina", "portaria", "financeiro", "colaboradores", "emails", "sac", "sinistros", "achados"]
+            "allowed_routes": ["*", "dashboard", "chamados", "ponto", "cco", "telemetria", "oficina", "portaria", "financeiro", "colaboradores", "emails", "sac", "sinistros", "achados", "abastecimento"]
         }
         
     # 2. GERENTE OPERACIONAL / GERENTE EXECUTIVO / FROTA CCO
@@ -37,7 +40,7 @@ def get_user_access_policy(user):
         return {
             "is_admin": False,
             "default_route": "cco_view",
-            "allowed_routes": ["cco", "telemetria", "chamados", "oficina", "portaria", "colaboradores", "sac", "sinistros", "achados"]
+            "allowed_routes": ["cco", "telemetria", "chamados", "oficina", "portaria", "colaboradores", "sac", "sinistros", "achados", "abastecimento"]
         }
 
     # 3. GERENTE ADM
@@ -45,7 +48,7 @@ def get_user_access_policy(user):
         return {
             "is_admin": False,
             "default_route": "dashboard",
-            "allowed_routes": ["dashboard", "chamados", "financeiro", "colaboradores", "ponto", "sac", "sinistros", "achados"]
+            "allowed_routes": ["dashboard", "chamados", "financeiro", "colaboradores", "ponto", "sac", "sinistros", "achados", "abastecimento"]
         }
         
     # 4. OFICINA & MANUTENÇÃO (BOX)
@@ -53,7 +56,7 @@ def get_user_access_policy(user):
         return {
             "is_admin": False,
             "default_route": "chamados_view",
-            "allowed_routes": ["oficina", "telemetria", "chamados", "sinistros"]
+            "allowed_routes": ["oficina", "telemetria", "chamados", "sinistros", "abastecimento"]
         }
         
     # 5. DHO & TREINAMENTO
@@ -69,7 +72,7 @@ def get_user_access_policy(user):
         return {
             "is_admin": False,
             "default_route": "portaria_view",
-            "allowed_routes": ["portaria", "cco", "chamados", "achados", "sinistros"]
+            "allowed_routes": ["portaria", "cco", "chamados", "achados", "sinistros", "abastecimento"]
         }
         
     # 7. FINANCEIRO
@@ -77,14 +80,14 @@ def get_user_access_policy(user):
         return {
             "is_admin": False,
             "default_route": "financeiro_view",
-            "allowed_routes": ["financeiro", "chamados"]
+            "allowed_routes": ["financeiro", "chamados", "abastecimento"]
         }
         
     # PADRÃO
     return {
         "is_admin": False,
         "default_route": "dashboard",
-        "allowed_routes": ["dashboard", "chamados", "sac", "achados"]
+        "allowed_routes": ["dashboard", "chamados", "sac", "achados", "abastecimento"]
     }
 
 def user_can_approve_os(sess):
@@ -164,6 +167,8 @@ def require_login():
             section = "sinistros"
         elif path.startswith("/achados"):
             section = "achados"
+        elif path.startswith("/abastecimento"):
+            section = "abastecimento"
             
         allowed = session.get("allowed_routes", [])
         if section and "*" not in allowed and section not in allowed:
@@ -657,6 +662,8 @@ def inject_global_metrics():
         sin_pend = cursor.fetchone()[0]
         cursor.execute("SELECT COUNT(*) FROM achados_perdidos WHERE status = 'Disponível para Retirada'")
         ach_disp = cursor.fetchone()[0]
+        cursor.execute("SELECT COUNT(*) FROM abastecimento_lancamentos WHERE status_auditoria = 'Pendente Auditoria'")
+        abast_alertas = cursor.fetchone()[0]
         conn.close()
         return {
             'current_user': current_user,
@@ -665,7 +672,8 @@ def inject_global_metrics():
             'carros_manutencao_count': carros_oficina,
             'sac_pendentes_count': sac_pend,
             'sinistros_pendentes_count': sin_pend,
-            'achados_disponiveis_count': ach_disp
+            'achados_disponiveis_count': ach_disp,
+            'abastecimento_alertas_count': abast_alertas
         }
     except Exception:
         return {
@@ -675,7 +683,8 @@ def inject_global_metrics():
             'carros_manutencao_count': 13,
             'sac_pendentes_count': 2,
             'sinistros_pendentes_count': 1,
-            'achados_disponiveis_count': 2
+            'achados_disponiveis_count': 2,
+            'abastecimento_alertas_count': 0
         }
 
 # ==================== ROTAS DE AUTENTICAÇÃO ====================
@@ -2815,6 +2824,675 @@ def achados_entregar(achado_id):
     
     flash(f"Item #{achado_id} entregue ao titular {nome} (Doc: {doc}) com termo registrado.", "success")
     return redirect(url_for("achados_view"))
+
+
+
+# ==============================================================================
+# MÓDULO EXECUTIVO: ABASTECIMENTO DA FROTA & EFICIÊNCIA ENERGÉTICA
+# ==============================================================================
+
+ABASTECIMENTO_UPLOAD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "uploads", "abastecimento")
+os.makedirs(ABASTECIMENTO_UPLOAD_DIR, exist_ok=True)
+ALLOWED_PROOF_EXTS = {"png", "jpg", "jpeg", "webp", "pdf"}
+
+
+def _parse_float_br(val, default=0.0):
+    if val is None:
+        return default
+    s = str(val).strip()
+    if not s:
+        return default
+    if "," in s and "." in s:
+        s = s.replace(".", "").replace(",", ".")
+    elif "," in s:
+        s = s.replace(",", ".")
+    try:
+        return float(s)
+    except Exception:
+        return default
+
+
+def _query_abastecimento_filtrado(cursor, periodo, veiculo_f, itin_f, comb_f, aud_f):
+    where = ["1=1"]
+    params = []
+
+    now = datetime.now()
+    if periodo == "dia":
+        hoje_str = now.strftime("%Y-%m-%d")
+        where.append("substr(data_hora, 1, 10) = ?")
+        params.append(hoje_str)
+    elif periodo == "semana":
+        dt_ini = (now - timedelta(days=6)).strftime("%Y-%m-%d")
+        where.append("substr(data_hora, 1, 10) >= ?")
+        params.append(dt_ini)
+    elif periodo == "mes":
+        dt_ini = (now - timedelta(days=29)).strftime("%Y-%m-%d")
+        where.append("substr(data_hora, 1, 10) >= ?")
+        params.append(dt_ini)
+
+    if veiculo_f and veiculo_f != "Todos":
+        where.append("prefixo = ?")
+        params.append(veiculo_f)
+    if itin_f and itin_f != "Todos":
+        where.append("CAST(itinerario_id AS TEXT) = ?")
+        params.append(str(itin_f))
+    if comb_f and comb_f != "Todos":
+        where.append("tipo_combustivel = ?")
+        params.append(comb_f)
+    if aud_f and aud_f != "Todos":
+        where.append("status_auditoria = ?")
+        params.append(aud_f)
+
+    sql = f"SELECT * FROM abastecimento_lancamentos WHERE {' AND '.join(where)} ORDER BY data_hora DESC, id DESC"
+    cursor.execute(sql, params)
+    return [dict(r) for r in cursor.fetchall()]
+
+
+@app.route("/abastecimento")
+def abastecimento_view():
+    pode_aprovar = user_can_approve_os(session)
+    periodo = request.args.get("periodo", "mes")
+    veiculo_f = request.args.get("veiculo", "Todos")
+    itin_f = request.args.get("itinerario", "Todos")
+    comb_f = request.args.get("combustivel", "Todos")
+    aud_f = request.args.get("auditoria", "Todos")
+
+    conn = get_db()
+    c = conn.cursor()
+
+    # Dimensões
+    c.execute("SELECT * FROM abastecimento_veiculos ORDER BY prefixo ASC")
+    veiculos = [dict(r) for r in c.fetchall()]
+    veic_by_pref = {v["prefixo"]: v for v in veiculos}
+
+    c.execute("SELECT * FROM abastecimento_itinerarios ORDER BY codigo ASC")
+    itinerarios = [dict(r) for r in c.fetchall()]
+    itin_by_id = {it["id"]: it for it in itinerarios}
+
+    c.execute("SELECT * FROM abastecimento_motoristas ORDER BY nome ASC")
+    motoristas = [dict(r) for r in c.fetchall()]
+
+    c.execute("SELECT * FROM abastecimento_postos ORDER BY tipo ASC, nome ASC")
+    postos = [dict(r) for r in c.fetchall()]
+
+    # Lançamentos filtrados
+    lancamentos = _query_abastecimento_filtrado(c, periodo, veiculo_f, itin_f, comb_f, aud_f)
+
+    # Saúde da Frota (Idade da Frota, Frota em Linha, Disponibilidade integrados com Oficina)
+    ano_atual = datetime.now().year
+    idades = [max(0, ano_atual - int(v.get("ano_fabricacao") or ano_atual)) for v in veiculos]
+    idade_media_frota = round(sum(idades) / len(idades), 1) if idades else 0.0
+    euro6_count = len([v for v in veiculos if "euro 6" in (v.get("modelo_chassi") or "").lower() or int(v.get("ano_fabricacao") or 2020) >= 2024])
+    euro6_pct = round((euro6_count / len(veiculos)) * 100.0, 1) if veiculos else 0.0
+
+    # Integração em tempo real com a Oficina (concessão 150 ônibus)
+    try:
+        c.execute("SELECT COUNT(*) FROM oficina_ordens_servico WHERE status != 'Concluído / Liberado'")
+        oficina_abertas = c.fetchone()[0] or 0
+    except Exception:
+        oficina_abertas = 3
+    frota_total_concessao = 150
+    carros_indisp_oficina = min(max(1, oficina_abertas), 18)
+    frota_disponivel = frota_total_concessao - carros_indisp_oficina
+    disponibilidade_pct = round((frota_disponivel / frota_total_concessao) * 100.0, 1)
+    frota_reserva = 5
+    frota_em_linha = max(0, frota_disponivel - frota_reserva)
+    frota_em_linha_pct = round((frota_em_linha / frota_total_concessao) * 100.0, 1)
+
+    # KPIs de Abastecimento (separando Diesel de Arla 32)
+    diesel_rows = [r for r in lancamentos if r["tipo_combustivel"] != "Arla 32"]
+    arla_rows = [r for r in lancamentos if r["tipo_combustivel"] == "Arla 32"]
+
+    gasto_total = round(sum(float(r["valor_total"] or 0.0) for r in lancamentos), 2)
+    gasto_diesel = round(sum(float(r["valor_total"] or 0.0) for r in diesel_rows), 2)
+    gasto_arla = round(sum(float(r["valor_total"] or 0.0) for r in arla_rows), 2)
+    litros_diesel = round(sum(float(r["litros"] or 0.0) for r in diesel_rows), 1)
+    litros_arla = round(sum(float(r["litros"] or 0.0) for r in arla_rows), 1)
+
+    arla_diesel_pct = round((litros_arla / litros_diesel) * 100.0, 2) if litros_diesel > 0 else 0.0
+    preco_medio_diesel = round(gasto_diesel / litros_diesel, 2) if litros_diesel > 0 else 0.0
+    km_rodado_total = round(sum(float(r["km_rodado"] or 0.0) for r in diesel_rows), 1)
+
+    # Média ponderada km/L apenas em tanque cheio (cálculo exato)
+    diesel_cheio = [r for r in diesel_rows if r.get("tanque_cheio") == "Sim" and (r.get("km_rodado") or 0) > 0 and (r.get("litros") or 0) > 0]
+    km_cheio = sum(float(r["km_rodado"]) for r in diesel_cheio)
+    litros_cheio = sum(float(r["litros"]) for r in diesel_cheio)
+    media_kml_frota = round(km_cheio / litros_cheio, 2) if litros_cheio > 0 else 0.0
+
+    metas_validas = [float(r["meta_kml_ref"]) for r in diesel_cheio if r.get("meta_kml_ref")]
+    meta_kml_frota = round(sum(metas_validas) / len(metas_validas), 2) if metas_validas else 2.80
+    desvio_meta_frota = round(((media_kml_frota - meta_kml_frota) / meta_kml_frota) * 100.0, 1) if (meta_kml_frota > 0 and media_kml_frota > 0) else 0.0
+
+    custo_medio_km = round(gasto_diesel / km_rodado_total, 2) if km_rodado_total > 0 else 0.0
+
+    # Projeção de fechamento mensal baseada na média diária do período
+    datas_unicas = sorted(list({r["data_hora"][:10] for r in lancamentos if r.get("data_hora")}))
+    dias_ativos = max(1, len(datas_unicas))
+    media_gasto_diario = round(gasto_total / dias_ativos, 2)
+    projecao_mensal = round(media_gasto_diario * 30.0, 2)
+
+    pendentes_auditoria = len([r for r in lancamentos if r.get("status_auditoria") == "Pendente Auditoria"])
+    alertas_consumo = len([r for r in lancamentos if r.get("alerta_anomalia") in ("Alerta Consumo", "Alerta Capacidade")])
+
+    kpis = {
+        "idade_media_frota": idade_media_frota,
+        "euro6_pct": euro6_pct,
+        "frota_total": frota_total_concessao,
+        "frota_em_linha": frota_em_linha,
+        "frota_em_linha_pct": frota_em_linha_pct,
+        "frota_reserva": frota_reserva,
+        "carros_oficina": carros_indisp_oficina,
+        "frota_disponivel": frota_disponivel,
+        "disponibilidade_pct": disponibilidade_pct,
+        "gasto_total": gasto_total,
+        "gasto_diesel": gasto_diesel,
+        "gasto_arla": gasto_arla,
+        "litros_diesel": litros_diesel,
+        "litros_arla": litros_arla,
+        "arla_diesel_pct": arla_diesel_pct,
+        "preco_medio_diesel": preco_medio_diesel,
+        "km_rodado_total": km_rodado_total,
+        "media_kml_frota": media_kml_frota,
+        "meta_kml_frota": meta_kml_frota,
+        "desvio_meta_frota": desvio_meta_frota,
+        "custo_medio_km": custo_medio_km,
+        "media_gasto_diario": media_gasto_diario,
+        "projecao_mensal": projecao_mensal,
+        "pendentes_auditoria": pendentes_auditoria,
+        "alertas_consumo": alertas_consumo,
+        "total_lancamentos": len(lancamentos),
+    }
+
+    # Série Temporal (Dia a Dia para gráfico)
+    by_day = {}
+    for r in reversed(lancamentos):
+        dia = r["data_hora"][:10]
+        if dia not in by_day:
+            by_day[dia] = {"litros": 0.0, "gasto": 0.0, "diesel_litros": 0.0, "diesel_gasto": 0.0}
+        by_day[dia]["gasto"] += float(r["valor_total"] or 0.0)
+        if r["tipo_combustivel"] != "Arla 32":
+            by_day[dia]["litros"] += float(r["litros"] or 0.0)
+            by_day[dia]["diesel_litros"] += float(r["litros"] or 0.0)
+            by_day[dia]["diesel_gasto"] += float(r["valor_total"] or 0.0)
+
+    chart_temporal = {
+        "labels": [f"{d[8:10]}/{d[5:7]}" for d in sorted(by_day.keys())],
+        "litros": [round(by_day[d]["litros"], 1) for d in sorted(by_day.keys())],
+        "gastos": [round(by_day[d]["gasto"], 2) for d in sorted(by_day.keys())],
+        "preco_medio": [
+            round(by_day[d]["diesel_gasto"] / by_day[d]["diesel_litros"], 2) if by_day[d]["diesel_litros"] > 0 else 0.0
+            for d in sorted(by_day.keys())
+        ],
+    }
+
+    # Ranking por Ônibus (Ofensores de consumo e R$/km)
+    bus_agg = {}
+    for r in diesel_rows:
+        pref = r["prefixo"]
+        if pref not in bus_agg:
+            vinfo = veic_by_pref.get(pref, {})
+            ano_f = int(vinfo.get("ano_fabricacao") or 2022)
+            bus_agg[pref] = {
+                "prefixo": pref,
+                "placa": r["placa"],
+                "modelo_chassi": vinfo.get("modelo_chassi", "Ônibus Urbano"),
+                "idade_anos": max(0, ano_atual - ano_f),
+                "status": vinfo.get("status", "Em Linha"),
+                "meta_kml": float(vinfo.get("meta_kml") or r.get("meta_kml_ref") or 2.80),
+                "km_rodado": 0.0,
+                "litros_diesel": 0.0,
+                "gasto_total": 0.0,
+                "km_cheio": 0.0,
+                "litros_cheio": 0.0,
+                "qtd": 0,
+            }
+        b = bus_agg[pref]
+        b["km_rodado"] += float(r["km_rodado"] or 0.0)
+        b["litros_diesel"] += float(r["litros"] or 0.0)
+        b["gasto_total"] += float(r["valor_total"] or 0.0)
+        b["qtd"] += 1
+        if r.get("tanque_cheio") == "Sim" and (r.get("km_rodado") or 0) > 0:
+            b["km_cheio"] += float(r["km_rodado"])
+            b["litros_cheio"] += float(r["litros"])
+
+    ranking_onibus = []
+    for b in bus_agg.values():
+        kml = round(b["km_cheio"] / b["litros_cheio"], 2) if b["litros_cheio"] > 0 else (
+            round(b["km_rodado"] / b["litros_diesel"], 2) if b["litros_diesel"] > 0 else 0.0
+        )
+        custo_km = round(b["gasto_total"] / b["km_rodado"], 2) if b["km_rodado"] > 0 else 0.0
+        desvio = round(((kml - b["meta_kml"]) / b["meta_kml"]) * 100.0, 1) if (b["meta_kml"] > 0 and kml > 0) else 0.0
+        if desvio <= -15.0:
+            diag = "Crítico: Revisar Bicos / Filtros"
+            diag_cls = "critico"
+        elif desvio <= -5.0:
+            diag = "Atenção: Calibragem / Condução"
+            diag_cls = "atencao"
+        else:
+            diag = "Dentro da Meta"
+            diag_cls = "ok"
+        b["media_kml"] = kml
+        b["custo_km"] = custo_km
+        b["desvio_pct"] = desvio
+        b["diagnostico"] = diag
+        b["diag_cls"] = diag_cls
+        b["km_rodado"] = round(b["km_rodado"], 1)
+        b["litros_diesel"] = round(b["litros_diesel"], 1)
+        b["gasto_total"] = round(b["gasto_total"], 2)
+        ranking_onibus.append(b)
+    # Ordenar dos PIORES ofensores (menor desvio / maior custo/km) para os melhores
+    ranking_onibus.sort(key=lambda x: (x["desvio_pct"], -x["custo_km"]))
+
+    # Ranking por Itinerário / Linha
+    itin_agg = {}
+    for r in diesel_rows:
+        iid = r.get("itinerario_id")
+        lname = r.get("linha_nome") or "Sem Linha"
+        key = iid or lname
+        if key not in itin_agg:
+            iinfo = itin_by_id.get(iid, {})
+            itin_agg[key] = {
+                "codigo": iinfo.get("codigo", "-"),
+                "nome": lname,
+                "tipo_operacao": iinfo.get("tipo_operacao", "Urbano"),
+                "distancia_viagem_km": float(iinfo.get("distancia_viagem_km") or 28.0),
+                "meta_kml": float(iinfo.get("meta_kml_linha") or 2.75),
+                "km_rodado": 0.0,
+                "litros_diesel": 0.0,
+                "gasto_total": 0.0,
+                "qtd": 0,
+            }
+        it = itin_agg[key]
+        it["km_rodado"] += float(r["km_rodado"] or 0.0)
+        it["litros_diesel"] += float(r["litros"] or 0.0)
+        it["gasto_total"] += float(r["valor_total"] or 0.0)
+        it["qtd"] += 1
+
+    ranking_itinerarios = []
+    for it in itin_agg.values():
+        kml = round(it["km_rodado"] / it["litros_diesel"], 2) if it["litros_diesel"] > 0 else 0.0
+        custo_km = round(it["gasto_total"] / it["km_rodado"], 2) if it["km_rodado"] > 0 else 0.0
+        custo_viagem = round(custo_km * it["distancia_viagem_km"], 2)
+        desvio = round(((kml - it["meta_kml"]) / it["meta_kml"]) * 100.0, 1) if (it["meta_kml"] > 0 and kml > 0) else 0.0
+        it["media_kml"] = kml
+        it["custo_km"] = custo_km
+        it["custo_viagem"] = custo_viagem
+        it["desvio_pct"] = desvio
+        it["km_rodado"] = round(it["km_rodado"], 1)
+        it["litros_diesel"] = round(it["litros_diesel"], 1)
+        it["gasto_total"] = round(it["gasto_total"], 2)
+        ranking_itinerarios.append(it)
+    ranking_itinerarios.sort(key=lambda x: x["custo_km"], reverse=True)
+
+    chart_itinerarios = {
+        "labels": [f"L-{it['codigo']}" if it["codigo"] != "-" else it["nome"][:14] for it in ranking_itinerarios],
+        "nomes": [it["nome"] for it in ranking_itinerarios],
+        "custo_km": [it["custo_km"] for it in ranking_itinerarios],
+        "media_kml": [it["media_kml"] for it in ranking_itinerarios],
+        "gasto_total": [it["gasto_total"] for it in ranking_itinerarios],
+    }
+
+    # Ranking por Motorista (Eco-Driving)
+    mot_agg = {}
+    for r in diesel_rows:
+        mnome = r.get("motorista_nome") or "Não Informado"
+        if mnome not in mot_agg:
+            mot_agg[mnome] = {
+                "nome": mnome,
+                "carros": set(),
+                "km_rodado": 0.0,
+                "litros_diesel": 0.0,
+                "gasto_total": 0.0,
+                "desvios": [],
+                "qtd": 0,
+            }
+        m = mot_agg[mnome]
+        m["carros"].add(r["prefixo"])
+        m["km_rodado"] += float(r["km_rodado"] or 0.0)
+        m["litros_diesel"] += float(r["litros"] or 0.0)
+        m["gasto_total"] += float(r["valor_total"] or 0.0)
+        m["qtd"] += 1
+        if r.get("desvio_meta_pct") is not None:
+            m["desvios"].append(float(r["desvio_meta_pct"]))
+
+    ranking_motoristas = []
+    for m in mot_agg.values():
+        kml = round(m["km_rodado"] / m["litros_diesel"], 2) if m["litros_diesel"] > 0 else 0.0
+        custo_km = round(m["gasto_total"] / m["km_rodado"], 2) if m["km_rodado"] > 0 else 0.0
+        desvio_med = round(sum(m["desvios"]) / len(m["desvios"]), 1) if m["desvios"] else 0.0
+        ranking_motoristas.append({
+            "nome": m["nome"],
+            "carros": ", ".join(sorted(list(m["carros"]))),
+            "km_rodado": round(m["km_rodado"], 1),
+            "litros_diesel": round(m["litros_diesel"], 1),
+            "gasto_total": round(m["gasto_total"], 2),
+            "media_kml": kml,
+            "custo_km": custo_km,
+            "desvio_pct": desvio_med,
+            "qtd": m["qtd"],
+        })
+    ranking_motoristas.sort(key=lambda x: x["desvio_pct"], reverse=True)
+
+    conn.close()
+
+    return render_template(
+        "abastecimento.html",
+        kpis=kpis,
+        lancamentos=lancamentos,
+        veiculos=veiculos,
+        itinerarios=itinerarios,
+        motoristas=motoristas,
+        postos=postos,
+        ranking_onibus=ranking_onibus,
+        ranking_itinerarios=ranking_itinerarios,
+        ranking_motoristas=ranking_motoristas,
+        chart_temporal=chart_temporal,
+        chart_itinerarios=chart_itinerarios,
+        periodo_atual=periodo,
+        veiculo_atual=veiculo_f,
+        itin_atual=itin_f,
+        comb_atual=comb_f,
+        aud_atual=aud_f,
+        pode_aprovar=pode_aprovar,
+        agora_iso=datetime.now().strftime("%Y-%m-%dT%H:%M"),
+    )
+
+
+@app.route("/abastecimento/novo", methods=["POST"])
+def abastecimento_novo():
+    veiculo_id = request.form.get("veiculo_id", "").strip()
+    itinerario_id = request.form.get("itinerario_id", "").strip() or None
+    motorista_id = request.form.get("motorista_id", "").strip() or None
+    posto_id = request.form.get("posto_id", "").strip() or None
+    tipo_combustivel = request.form.get("tipo_combustivel", "Diesel S10").strip()
+    data_hora_raw = request.form.get("data_hora", "").strip()
+    data_hora = data_hora_raw.replace("T", " ")[:16] if data_hora_raw else datetime.now().strftime("%Y-%m-%d %H:%M")
+
+    km_atual = _parse_float_br(request.form.get("km_atual"), 0.0)
+    litros = _parse_float_br(request.form.get("litros"), 0.0)
+    valor_unitario = _parse_float_br(request.form.get("valor_unitario"), 0.0)
+    valor_total_in = _parse_float_br(request.form.get("valor_total"), 0.0)
+    tanque_cheio = request.form.get("tanque_cheio", "Sim").strip()
+    virada_hodometro = 1 if request.form.get("virada_hodometro") in ("1", "on", "Sim", "true") else 0
+    observacoes = request.form.get("observacoes", "").strip()
+    apontador = session.get("user_name") or session.get("nome") or "Apontador Garagem"
+
+    if not veiculo_id or litros <= 0:
+        flash("Erro de validação: Selecione o ônibus e informe uma quantidade de litros maior que zero.", "danger")
+        return redirect(url_for("abastecimento_view"))
+
+    conn = get_db()
+    c = conn.cursor()
+
+    c.execute("SELECT * FROM abastecimento_veiculos WHERE id = ?", (veiculo_id,))
+    veic = c.fetchone()
+    if not veic:
+        conn.close()
+        flash("Veículo não encontrado no cadastro da frota.", "danger")
+        return redirect(url_for("abastecimento_view"))
+    veic = dict(veic)
+
+    # Buscar último KM de combustível principal (não contaminado por Arla 32)
+    c.execute("""
+        SELECT km_atual FROM abastecimento_lancamentos
+        WHERE veiculo_id = ? AND tipo_combustivel != 'Arla 32'
+        ORDER BY data_hora DESC, id DESC LIMIT 1
+    """, (veic["id"],))
+    last_row = c.fetchone()
+    km_anterior = float(last_row[0]) if last_row else float(veic.get("km_atual_referencia") or 0.0)
+
+    # Buscar metadados de itinerário, motorista e posto
+    linha_nome = "Não Informada"
+    if itinerario_id:
+        c.execute("SELECT nome FROM abastecimento_itinerarios WHERE id = ?", (itinerario_id,))
+        row_i = c.fetchone()
+        if row_i:
+            linha_nome = row_i[0]
+
+    motorista_nome = "Não Informado"
+    if motorista_id:
+        c.execute("SELECT nome FROM abastecimento_motoristas WHERE id = ?", (motorista_id,))
+        row_m = c.fetchone()
+        if row_m:
+            motorista_nome = row_m[0]
+
+    posto_nome = "Garagem Interna"
+    posto_preco_padrao = 5.84
+    if posto_id:
+        c.execute("SELECT nome, custo_medio_litro FROM abastecimento_postos WHERE id = ?", (posto_id,))
+        row_p = c.fetchone()
+        if row_p:
+            posto_nome = row_p[0]
+            posto_preco_padrao = float(row_p[1] or 5.84)
+
+    # Resolver valor unitário e valor total automaticamente
+    if valor_unitario <= 0 and valor_total_in > 0:
+        valor_unitario = round(valor_total_in / litros, 4)
+    elif valor_unitario <= 0:
+        valor_unitario = posto_preco_padrao
+    valor_total = round(valor_total_in if valor_total_in > 0 else (litros * valor_unitario), 2)
+
+    # TRAVA DE SEGURANÇA 1: HODÔMETRO MENOR OU IGUAL (apenas para combustível principal)
+    if tipo_combustivel != "Arla 32":
+        if km_atual <= 0:
+            conn.close()
+            flash("Erro de validação: Informe o KM Atual (Hodômetro) do ônibus.", "danger")
+            return redirect(url_for("abastecimento_view"))
+        if km_atual <= km_anterior and not virada_hodometro:
+            conn.close()
+            flash(
+                f"TRAVA DE HODÔMETRO BLOQUEADA: KM Atual ({km_atual:,.1f}) é menor ou igual ao último KM registrado ({km_anterior:,.1f}) do Carro {veic['prefixo']}. "
+                f"Corrija o hodômetro ou marque 'Troca/Virada de Hodômetro' com justificativa.",
+                "danger",
+            )
+            return redirect(url_for("abastecimento_view"))
+
+        km_rodado = round(km_atual if virada_hodometro else (km_atual - km_anterior), 1)
+        meta_ref = float(veic.get("meta_kml") or 2.80)
+        if tanque_cheio == "Sim" and km_rodado > 0 and litros > 0:
+            media_kml = round(km_rodado / litros, 2)
+            desvio_meta_pct = round(((media_kml - meta_ref) / meta_ref) * 100.0, 1)
+        else:
+            media_kml = None
+            desvio_meta_pct = None
+        custo_por_km = round(valor_total / km_rodado, 2) if km_rodado > 0 else None
+
+        # TRAVAS DE ANOMALIA (CAPACIDADE DO TANQUE E AUTONOMIA IMPROVÁVEL)
+        cap_tanque = float(veic.get("capacidade_tanque") or 300.0)
+        if litros > cap_tanque:
+            alerta_anomalia = "Alerta Capacidade"
+            status_auditoria = "Pendente Auditoria"
+        elif virada_hodometro:
+            alerta_anomalia = "Virada Hodômetro"
+            status_auditoria = "Pendente Auditoria"
+        elif media_kml is not None and (media_kml < 1.5 or media_kml > 6.0):
+            alerta_anomalia = "Alerta Consumo"
+            status_auditoria = "Pendente Auditoria"
+        elif desvio_meta_pct is not None and desvio_meta_pct <= -18.0:
+            alerta_anomalia = "Alerta Consumo"
+            status_auditoria = "Pendente Auditoria"
+        else:
+            alerta_anomalia = "Normal"
+            status_auditoria = "Validado"
+
+        # Atualizar referência de hodômetro do ônibus
+        c.execute("UPDATE abastecimento_veiculos SET km_atual_referencia = ? WHERE id = ?", (km_atual, veic["id"]))
+    else:
+        # ARLA 32: separado do cálculo de km/L de Diesel
+        km_atual = km_atual if km_atual > 0 else km_anterior
+        km_rodado = 0.0
+        meta_ref = None
+        media_kml = None
+        custo_por_km = None
+        desvio_meta_pct = None
+        alerta_anomalia = "Arla 32"
+        status_auditoria = "Validado"
+
+    # Upload opcional de foto do comprovante / hodômetro
+    foto_rel = None
+    file_obj = request.files.get("foto_comprovante")
+    if file_obj and file_obj.filename:
+        fname = secure_filename(file_obj.filename)
+        ext = fname.rsplit(".", 1)[-1].lower() if "." in fname else ""
+        if ext in ALLOWED_PROOF_EXTS:
+            unique_name = f"ab_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{random.randint(100,999)}.{ext}"
+            save_path = os.path.join(ABASTECIMENTO_UPLOAD_DIR, unique_name)
+            file_obj.save(save_path)
+            foto_rel = f"/static/uploads/abastecimento/{unique_name}"
+
+    protocolo = f"AB-{datetime.now().strftime('%Y%m%d')}-{random.randint(1000, 9999)}"
+    c.execute("""
+        INSERT INTO abastecimento_lancamentos (
+            protocolo, data_hora, veiculo_id, prefixo, placa,
+            itinerario_id, linha_nome, motorista_id, motorista_nome,
+            posto_id, posto_nome, tipo_combustivel,
+            km_anterior, km_atual, km_rodado, virada_hodometro,
+            litros, valor_unitario, valor_total, tanque_cheio,
+            media_kml, custo_por_km, meta_kml_ref, desvio_meta_pct,
+            alerta_anomalia, foto_comprovante, observacoes, apontador_nome,
+            status_auditoria
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        protocolo, data_hora, veic["id"], veic["prefixo"], veic["placa"],
+        itinerario_id, linha_nome, motorista_id, motorista_nome,
+        posto_id, posto_nome, tipo_combustivel,
+        km_anterior, km_atual, km_rodado, virada_hodometro,
+        round(litros, 2), round(valor_unitario, 2), valor_total, tanque_cheio,
+        media_kml, custo_por_km, meta_ref, desvio_meta_pct,
+        alerta_anomalia, foto_rel, observacoes, apontador,
+        status_auditoria
+    ))
+    conn.commit()
+    conn.close()
+
+    if status_auditoria == "Pendente Auditoria":
+        flash(f"Abastecimento {protocolo} (Carro {veic['prefixo']}) salvo com {alerta_anomalia}! Encaminhado para auditoria da Diretoria/Gerência.", "warning")
+    else:
+        flash(f"Abastecimento {protocolo} do Carro {veic['prefixo']} ({veic['placa']}) registrado com sucesso!", "success")
+    return redirect(url_for("abastecimento_view"))
+
+
+@app.route("/abastecimento/auditar/<int:ab_id>", methods=["POST"])
+def abastecimento_auditar(ab_id):
+    if not user_can_approve_os(session):
+        flash("Acesso restrito: Apenas a Diretoria ou Gerência Operacional podem homologar auditorias de abastecimento.", "danger")
+        return redirect(url_for("abastecimento_view"))
+
+    status_aud = request.form.get("status_auditoria", "Auditado / Aprovado").strip()
+    parecer = request.form.get("parecer_gestor", "").strip()
+    gestor = session.get("user_name") or session.get("nome") or "Diretoria de Operações"
+    data_aud = datetime.now().strftime("%Y-%m-%d %H:%M")
+
+    conn = get_db()
+    c = conn.cursor()
+    c.execute("""
+        UPDATE abastecimento_lancamentos
+        SET status_auditoria = ?, parecer_gestor = ?, auditor_gestor = ?, data_auditoria = ?
+        WHERE id = ?
+    """, (status_aud, parecer, gestor, data_aud, ab_id))
+    conn.commit()
+    conn.close()
+
+    flash(f"Auditoria do abastecimento #{ab_id} concluída como '{status_aud}' por {gestor}.", "success")
+    return redirect(url_for("abastecimento_view"))
+
+
+@app.route("/abastecimento/cadastro/<tipo>", methods=["POST"])
+def abastecimento_cadastro(tipo):
+    conn = get_db()
+    c = conn.cursor()
+    try:
+        if tipo == "veiculo":
+            prefixo = request.form.get("prefixo", "").strip()
+            placa = request.form.get("placa", "").strip().upper()
+            modelo = request.form.get("modelo_chassi", "").strip()
+            ano = int(request.form.get("ano_fabricacao", 2024))
+            cap = _parse_float_br(request.form.get("capacidade_tanque"), 300.0)
+            meta = _parse_float_br(request.form.get("meta_kml"), 2.80)
+            km_ref = _parse_float_br(request.form.get("km_atual_referencia"), 0.0)
+            status = request.form.get("status", "Em Linha").strip()
+            c.execute("""
+                INSERT INTO abastecimento_veiculos (prefixo, placa, modelo_chassi, ano_fabricacao, capacidade_tanque, meta_kml, km_atual_referencia, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """, (prefixo, placa, modelo, ano, cap, meta, km_ref, status))
+            flash(f"Veículo Prefixo {prefixo} ({placa}) cadastrado com sucesso!", "success")
+        elif tipo == "itinerario":
+            cod = request.form.get("codigo", "").strip()
+            nome = request.form.get("nome", "").strip()
+            dist = _parse_float_br(request.form.get("distancia_viagem_km"), 28.0)
+            op = request.form.get("tipo_operacao", "Urbano").strip()
+            meta = _parse_float_br(request.form.get("meta_kml_linha"), 2.75)
+            c.execute("""
+                INSERT INTO abastecimento_itinerarios (codigo, nome, distancia_viagem_km, tipo_operacao, meta_kml_linha)
+                VALUES (?, ?, ?, ?, ?)
+            """, (cod, nome, dist, op, meta))
+            flash(f"Itinerário {cod} - {nome} cadastrado com sucesso!", "success")
+        elif tipo == "motorista":
+            mat = request.form.get("matricula", "").strip().upper()
+            nome = request.form.get("nome", "").strip()
+            c.execute("INSERT INTO abastecimento_motoristas (matricula, nome, status) VALUES (?, ?, 'Ativo')", (mat, nome))
+            flash(f"Motorista {nome} ({mat}) cadastrado com sucesso!", "success")
+        elif tipo == "posto":
+            nome = request.form.get("nome", "").strip()
+            ptipo = request.form.get("tipo", "Bomba Interna").strip()
+            comb = request.form.get("combustivel_padrao", "Diesel S10").strip()
+            custo = _parse_float_br(request.form.get("custo_medio_litro"), 5.84)
+            c.execute("""
+                INSERT INTO abastecimento_postos (nome, tipo, combustivel_padrao, custo_medio_litro)
+                VALUES (?, ?, ?, ?)
+            """, (nome, ptipo, comb, custo))
+            flash(f"Posto / Bomba '{nome}' cadastrado com sucesso!", "success")
+        conn.commit()
+    except sqlite3.IntegrityError:
+        flash("Registro já existente (Prefixo, Placa, Código ou Matrícula duplicada).", "warning")
+    except Exception as e:
+        flash(f"Erro ao salvar cadastro base: {e}", "danger")
+    finally:
+        conn.close()
+    return redirect(url_for("abastecimento_view") + "#tab-cadastros")
+
+
+@app.route("/abastecimento/exportar")
+def abastecimento_exportar():
+    periodo = request.args.get("periodo", "mes")
+    veiculo_f = request.args.get("veiculo", "Todos")
+    itin_f = request.args.get("itinerario", "Todos")
+    comb_f = request.args.get("combustivel", "Todos")
+    aud_f = request.args.get("auditoria", "Todos")
+
+    conn = get_db()
+    c = conn.cursor()
+    rows = _query_abastecimento_filtrado(c, periodo, veiculo_f, itin_f, comb_f, aud_f)
+    conn.close()
+
+    output = io.StringIO()
+    writer = csv.writer(output, delimiter=";")
+    writer.writerow([
+        "Protocolo", "Data/Hora", "Prefixo", "Placa", "Linha/Itinerario", "Motorista",
+        "Posto/Bomba", "Combustivel", "KM Anterior", "KM Atual", "KM Rodado",
+        "Litros", "Valor Unit (R$/L)", "Valor Total (R$)", "Tanque Cheio",
+        "Media (km/L)", "Meta (km/L)", "Desvio (%)", "Custo/KM (R$)",
+        "Alerta", "Status Auditoria", "Apontador", "Observacoes"
+    ])
+    for r in rows:
+        writer.writerow([
+            r["protocolo"], r["data_hora"], r["prefixo"], r["placa"], r["linha_nome"], r["motorista_nome"],
+            r["posto_nome"], r["tipo_combustivel"], r["km_anterior"], r["km_atual"], r["km_rodado"],
+            r["litros"], r["valor_unitario"], r["valor_total"], r["tanque_cheio"],
+            r["media_kml"] if r["media_kml"] is not None else "",
+            r["meta_kml_ref"] if r["meta_kml_ref"] is not None else "",
+            r["desvio_meta_pct"] if r["desvio_meta_pct"] is not None else "",
+            r["custo_por_km"] if r["custo_por_km"] is not None else "",
+            r["alerta_anomalia"], r["status_auditoria"], r["apontador_nome"], r["observacoes"] or ""
+        ])
+
+    csv_bytes = ("﻿" + output.getvalue()).encode("utf-8")
+    fname = f"abastecimento_frota_{datetime.now().strftime('%Y%m%d_%H%M')}.csv"
+    return Response(
+        csv_bytes,
+        mimetype="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename={fname}"}
+    )
 
 if __name__ == "__main__":
     print("🚀 Iniciando CRM & Service Desk Transporte Urbano na porta 5700...")

@@ -1,0 +1,1533 @@
+{% extends "base.html" %}
+
+{% block title %}Abastecimento da Frota & Eficiência Energética | Expresso Planalto{% endblock %}
+{% block page_breadcrumb %}Abastecimento da Frota{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  /* ==========================================================================
+     ABASTECIMENTO DA FROTA - PAINEL EXECUTIVO (DIRETORIA & OPERAÇÃO)
+     ========================================================================== */
+
+  /* FAIXA 1: SAÚDE DA FROTA (IDADE, EM LINHA, DISPONIBILIDADE) */
+  .fleet-health-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 960px) {
+    .fleet-health-grid { grid-template-columns: 1fr; }
+  }
+
+  .fleet-health-card {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #ffffff;
+    border-radius: 10px;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.18);
+  }
+  .fh-left { display: flex; align-items: center; gap: 14px; }
+  .fh-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    font-size: 19px;
+    flex-shrink: 0;
+  }
+  .fh-icon-cyan { background: rgba(14, 165, 233, 0.22); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); }
+  .fh-icon-green { background: rgba(16, 185, 129, 0.22); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.35); }
+  .fh-icon-amber { background: rgba(245, 158, 11, 0.22); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.35); }
+
+  .fh-label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #94a3b8; }
+  .fh-val { font-size: 24px; font-weight: 800; color: #ffffff; line-height: 1.15; margin-top: 2px; }
+  .fh-sub { font-size: 11px; color: #cbd5e1; margin-top: 2px; }
+  .fh-badge {
+    font-size: 10px;
+    font-weight: 800;
+    padding: 4px 9px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .fh-badge-ok { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
+  .fh-badge-info { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+
+  /* BARRA DE FILTROS TEMPORAIS E OPERACIONAIS */
+  .ab-filter-bar {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+  }
+  .ab-period-pills { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .ab-pill {
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-decoration: none;
+    color: #475569;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    transition: all 0.15s ease;
+  }
+  .ab-pill:hover { background: #f1f5f9; color: #0f172a; }
+  .ab-pill.active {
+    background: #0f172a;
+    color: #ffffff !important;
+    border-color: #0f172a;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
+  }
+
+  .ab-select-filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .ab-select {
+    padding: 6px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    font-size: 12px;
+    color: #1e293b;
+    background: #f8fafc;
+    font-family: inherit;
+  }
+
+  /* FAIXA 2: 6 KPIS DE COMBUSTÍVEL & CUSTO */
+  .ab-kpis-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 1360px) { .ab-kpis-grid { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 760px) { .ab-kpis-grid { grid-template-columns: repeat(2, 1fr); } }
+
+  .ab-kpi-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+    padding: 13px 15px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+  }
+  .ab-kpi-card:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0,0,0,0.06); }
+  .ab-kpi-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+  .ab-kpi-title { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; }
+  .ab-kpi-val { font-size: 20px; font-weight: 800; color: #0f172a; line-height: 1.15; }
+  .ab-kpi-sub { font-size: 10.5px; color: #64748b; margin-top: 4px; }
+
+  /* ABAS INTERNAS DE NAVEGAÇÃO */
+  .ab-tabs {
+    display: flex;
+    gap: 6px;
+    border-bottom: 2px solid #e2e8f0;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .ab-tab-btn {
+    background: transparent;
+    border: none;
+    padding: 10px 16px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #64748b;
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -2px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    transition: all 0.15s ease;
+  }
+  .ab-tab-btn:hover { color: #0f172a; background: #f8fafc; }
+  .ab-tab-btn.active { color: #0284c7; border-bottom-color: #0284c7; }
+  .ab-tab-pane { display: none; }
+  .ab-tab-pane.active { display: block; }
+
+  /* GRÁFICOS EXECUTIVOS */
+  .ab-charts-grid {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 16px;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 1100px) { .ab-charts-grid { grid-template-columns: 1fr; } }
+
+  .ab-panel {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    margin-bottom: 16px;
+  }
+  .ab-panel-head {
+    padding: 13px 18px;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    background: #ffffff;
+  }
+  .ab-panel-title { font-size: 13.5px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 8px; }
+  .ab-panel-body { padding: 16px 18px; }
+
+  /* TABELAS */
+  .ab-table { width: 100%; border-collapse: collapse; }
+  .ab-table th {
+    background: #0f172a;
+    color: #f8fafc;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.45px;
+    padding: 11px 12px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .ab-table td {
+    padding: 11px 12px;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 12px;
+    color: #334155;
+    vertical-align: middle;
+  }
+  .ab-table tbody tr:hover td { background: #f8fafc; }
+
+  /* BADGES */
+  .ab-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .b-ok { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+  .b-warn { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+  .b-crit { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+  .b-info { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+  .b-purple { background: #f3e8ff; color: #6d28d9; border: 1px solid #ddd6fe; }
+  .b-gray { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+
+  /* GRID CADASTROS BASE */
+  .cadastros-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 1100px) { .cadastros-grid { grid-template-columns: 1fr; } }
+
+  /* MODAIS CUSTOMIZADOS EXECUTIVOS */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.72);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    z-index: 10000;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    overflow-y: auto;
+  }
+  .modal-overlay.is-active { display: flex; }
+  .modal-card {
+    background: #ffffff;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 760px;
+    box-shadow: 0 25px 50px -12px rgba(0,0,0,0.38);
+    overflow: hidden;
+    margin: auto;
+    animation: modalPop 0.2s ease-out;
+  }
+  @keyframes modalPop {
+    from { opacity: 0; transform: scale(0.96) translateY(-6px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .modal-head {
+    padding: 16px 22px;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .modal-head h3 { margin: 0; font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 9px; }
+  .modal-close {
+    background: rgba(255,255,255,0.12);
+    border: none;
+    color: #e2e8f0;
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    font-size: 19px;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+  }
+  .modal-close:hover { background: #ef4444; color: #fff; }
+  .modal-body { padding: 20px 22px; max-height: calc(85vh - 125px); overflow-y: auto; }
+  .modal-foot {
+    padding: 13px 22px;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .f-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .f-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  @media (max-width: 680px) { .f-row-2, .f-row-3 { grid-template-columns: 1fr; } }
+  .f-label { display: block; font-size: 11px; font-weight: 700; color: #334155; text-transform: uppercase; margin-bottom: 4px; }
+  .f-input, .f-select, .f-textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 11px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    font-size: 12.5px;
+    color: #0f172a;
+    font-family: inherit;
+  }
+  .f-input:focus, .f-select:focus, .f-textarea:focus {
+    outline: none;
+    border-color: #0284c7;
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12);
+  }
+  .f-readonly { background: #e2e8f0 !important; color: #334155 !important; font-weight: 700; }
+
+  /* LIVE CALCULATOR PREVIEW NO MODAL */
+  .live-calc-box {
+    background: #0f172a;
+    color: #f8fafc;
+    border-radius: 9px;
+    padding: 12px 16px;
+    margin-bottom: 14px;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    border: 1px solid #334155;
+  }
+  @media (max-width: 680px) { .live-calc-box { grid-template-columns: repeat(2, 1fr); } }
+  .lc-item span { display: block; font-size: 9.5px; color: #94a3b8; text-transform: uppercase; font-weight: 700; }
+  .lc-item strong { display: block; font-size: 14px; color: #38bdf8; margin-top: 2px; font-weight: 800; }
+
+  .validation-alert {
+    display: none;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    align-items: center;
+    gap: 8px;
+  }
+  .validation-alert.show { display: flex; }
+  .val-danger { background: #fef2f2; border: 1px solid #fca5a5; color: #b91c1c; }
+  .val-warn { background: #fffbeb; border: 1px solid #fcd34d; color: #b45309; }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- FLASH MESSAGES -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    {% for cat, msg in messages %}
+    <div style="padding: 11px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 10px;
+      {% if cat == 'danger' %}background: #fef2f2; color: #b91c1c; border: 1px solid #fca5a5;
+      {% elif cat == 'warning' %}background: #fffbeb; color: #b45309; border: 1px solid #fcd34d;
+      {% else %}background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;{% endif %}">
+      <i class="fa-solid {% if cat == 'danger' %}fa-circle-xmark{% elif cat == 'warning' %}fa-triangle-exclamation{% else %}fa-circle-check{% endif %}"></i>
+      <span>{{ msg }}</span>
+    </div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
+<!-- HEADING EXECUTIVO -->
+<div class="page-heading" style="margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+  <div>
+    <div class="eyebrow"><i class="fa-solid fa-gas-pump"></i> EFICIÊNCIA ENERGÉTICA, DIESEL S10 & ARLA 32 · CONCESSÃO ITAQUAQUECETUBA</div>
+    <h1 style="font-size: 22px; margin: 3px 0 4px;">Abastecimento da Frota & Controle de Consumo</h1>
+    <p style="font-size: 12.5px; margin: 0; color: #475569;">
+      Gestão completa por dia, semana, mês, ônibus e itinerário com trava de hodômetro, auditoria de anomalias e indicadores executivos da frota.
+    </p>
+  </div>
+  <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+    <a href="/abastecimento/exportar?periodo={{ periodo_atual }}&veiculo={{ veiculo_atual }}&itinerario={{ itin_atual }}&combustivel={{ comb_atual }}&auditoria={{ aud_atual }}"
+      style="background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; padding: 9px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+      <i class="fa-solid fa-file-excel" style="color: #059669;"></i> Exportar CSV/Excel
+    </a>
+    <button onclick="openModalAbastecimento()"
+      style="background: #0284c7; color: #ffffff; border: none; padding: 9px 18px; border-radius: 8px; font-size: 12.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.28);">
+      <i class="fa-solid fa-plus"></i> Registrar Abastecimento
+    </button>
+  </div>
+</div>
+
+<!-- FAIXA 1: INDICADORES ESTRATÉGICOS DE FROTA (DIRETORIA) -->
+<div class="fleet-health-grid">
+  <div class="fleet-health-card">
+    <div class="fh-left">
+      <div class="fh-icon fh-icon-cyan"><i class="fa-solid fa-calendar-check"></i></div>
+      <div>
+        <div class="fh-label">Idade Média da Frota</div>
+        <div class="fh-val">{{ kpis.idade_media_frota }} anos</div>
+        <div class="fh-sub">{{ kpis.euro6_pct }}% Frota Euro 6 · Meta Concessão: &le; 5,0 anos</div>
+      </div>
+    </div>
+    <span class="fh-badge fh-badge-ok">Conforme</span>
+  </div>
+
+  <div class="fleet-health-card">
+    <div class="fh-left">
+      <div class="fh-icon fh-icon-green"><i class="fa-solid fa-bus"></i></div>
+      <div>
+        <div class="fh-label">Frota em Linha (Ativa)</div>
+        <div class="fh-val">{{ kpis.frota_em_linha }} <span style="font-size: 14px; color: #94a3b8; font-weight: 600;">/ {{ kpis.frota_total }}</span></div>
+        <div class="fh-sub">{{ kpis.frota_em_linha_pct }}% em operação · {{ kpis.frota_reserva }} carros reserva CCO</div>
+      </div>
+    </div>
+    <span class="fh-badge fh-badge-info">CCO Ativo</span>
+  </div>
+
+  <div class="fleet-health-card">
+    <div class="fh-left">
+      <div class="fh-icon fh-icon-amber"><i class="fa-solid fa-gauge-high"></i></div>
+      <div>
+        <div class="fh-label">Disponibilidade Operacional</div>
+        <div class="fh-val">{{ kpis.disponibilidade_pct }}%</div>
+        <div class="fh-sub">{{ kpis.frota_disponivel }} aptos p/ tráfego · {{ kpis.carros_oficina }} em oficina</div>
+      </div>
+    </div>
+    <span class="fh-badge fh-badge-ok">Meta &ge; 92%</span>
+  </div>
+</div>
+
+<!-- BARRA DE FILTROS TEMPORAIS (DIA / SEMANA / MÊS) + OPERACIONAIS -->
+<form method="GET" action="/abastecimento" class="ab-filter-bar" id="formFiltrosAbast">
+  <input type="hidden" name="periodo" id="inputPeriodo" value="{{ periodo_atual }}">
+  <div class="ab-period-pills">
+    <span style="font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase; margin-right: 4px;">
+      <i class="fa-regular fa-calendar"></i> Visão:
+    </span>
+    <a href="/abastecimento?periodo=dia&veiculo={{ veiculo_atual }}&itinerario={{ itin_atual }}&combustivel={{ comb_atual }}&auditoria={{ aud_atual }}" class="ab-pill {% if periodo_atual == 'dia' %}active{% endif %}">Hoje (Dia)</a>
+    <a href="/abastecimento?periodo=semana&veiculo={{ veiculo_atual }}&itinerario={{ itin_atual }}&combustivel={{ comb_atual }}&auditoria={{ aud_atual }}" class="ab-pill {% if periodo_atual == 'semana' %}active{% endif %}">Últimos 7 Dias (Semana)</a>
+    <a href="/abastecimento?periodo=mes&veiculo={{ veiculo_atual }}&itinerario={{ itin_atual }}&combustivel={{ comb_atual }}&auditoria={{ aud_atual }}" class="ab-pill {% if periodo_atual == 'mes' %}active{% endif %}">Últimos 30 Dias (Mês)</a>
+    <a href="/abastecimento?periodo=todos&veiculo={{ veiculo_atual }}&itinerario={{ itin_atual }}&combustivel={{ comb_atual }}&auditoria={{ aud_atual }}" class="ab-pill {% if periodo_atual == 'todos' %}active{% endif %}">Todo Histórico</a>
+  </div>
+
+  <div class="ab-select-filters">
+    <select name="veiculo" class="ab-select" onchange="this.form.submit()">
+      <option value="Todos">Todos os Ônibus</option>
+      {% for v in veiculos %}
+      <option value="{{ v.prefixo }}" {% if veiculo_atual == v.prefixo %}selected{% endif %}>Carro {{ v.prefixo }} ({{ v.placa }})</option>
+      {% endfor %}
+    </select>
+
+    <select name="itinerario" class="ab-select" onchange="this.form.submit()">
+      <option value="Todos">Todos os Itinerários</option>
+      {% for it in itinerarios %}
+      <option value="{{ it.id }}" {% if itin_atual == it.id|string %}selected{% endif %}>{{ it.codigo }} - {{ it.nome[:28] }}</option>
+      {% endfor %}
+    </select>
+
+    <select name="combustivel" class="ab-select" onchange="this.form.submit()">
+      <option value="Todos" {% if comb_atual == 'Todos' %}selected{% endif %}>Diesel + Arla 32</option>
+      <option value="Diesel S10" {% if comb_atual == 'Diesel S10' %}selected{% endif %}>Diesel S10</option>
+      <option value="Diesel S500" {% if comb_atual == 'Diesel S500' %}selected{% endif %}>Diesel S500</option>
+      <option value="Arla 32" {% if comb_atual == 'Arla 32' %}selected{% endif %}>Arla 32</option>
+    </select>
+
+    <select name="auditoria" class="ab-select" onchange="this.form.submit()">
+      <option value="Todos" {% if aud_atual == 'Todos' %}selected{% endif %}>Todas Auditorias</option>
+      <option value="Pendente Auditoria" {% if aud_atual == 'Pendente Auditoria' %}selected{% endif %}>Pendente Auditoria</option>
+      <option value="Validado" {% if aud_atual == 'Validado' %}selected{% endif %}>Validado</option>
+      <option value="Auditado / Aprovado" {% if aud_atual == 'Auditado / Aprovado' %}selected{% endif %}>Auditado / Aprovado</option>
+      <option value="Divergência Apontada" {% if aud_atual == 'Divergência Apontada' %}selected{% endif %}>Divergência Apontada</option>
+    </select>
+  </div>
+</form>
+
+<!-- FAIXA 2: 6 KPIS DE COMBUSTÍVEL, CUSTO/KM, PROJEÇÃO & ARLA 32 -->
+<div class="ab-kpis-grid">
+  <div class="ab-kpi-card" style="border-left: 4px solid #0284c7;">
+    <div class="ab-kpi-top">
+      <span class="ab-kpi-title" style="color: #0284c7;">Gasto Total Período</span>
+      <i class="fa-solid fa-sack-dollar" style="color: #0284c7;"></i>
+    </div>
+    <div class="ab-kpi-val">R$ {{ kpis.gasto_total|moeda }}</div>
+    <div class="ab-kpi-sub">Projeção 30d: <strong style="color: #0f172a;">R$ {{ kpis.projecao_mensal|moeda }}</strong></div>
+  </div>
+
+  <div class="ab-kpi-card" style="border-left: 4px solid #0d9488;">
+    <div class="ab-kpi-top">
+      <span class="ab-kpi-title" style="color: #0d9488;">Volume Diesel</span>
+      <i class="fa-solid fa-gas-pump" style="color: #0d9488;"></i>
+    </div>
+    <div class="ab-kpi-val">{{ kpis.litros_diesel }} L</div>
+    <div class="ab-kpi-sub">Preço Médio: <strong>R$ {{ kpis.preco_medio_diesel|moeda }}/L</strong></div>
+  </div>
+
+  <div class="ab-kpi-card" style="border-left: 4px solid {% if kpis.desvio_meta_frota >= 0 %}#10b981{% else %}#ef4444{% endif %};">
+    <div class="ab-kpi-top">
+      <span class="ab-kpi-title" style="color: {% if kpis.desvio_meta_frota >= 0 %}#047857{% else %}#dc2626{% endif %};">Média Real (km/L)</span>
+      <i class="fa-solid fa-tachometer-alt" style="color: {% if kpis.desvio_meta_frota >= 0 %}#10b981{% else %}#ef4444{% endif %};"></i>
+    </div>
+    <div class="ab-kpi-val">{{ kpis.media_kml_frota }} km/L</div>
+    <div class="ab-kpi-sub">
+      Meta: {{ kpis.meta_kml_frota }} ·
+      <strong style="color: {% if kpis.desvio_meta_frota >= 0 %}#047857{% else %}#dc2626{% endif %};">
+        {% if kpis.desvio_meta_frota > 0 %}+{% endif %}{{ kpis.desvio_meta_frota }}%
+      </strong>
+    </div>
+  </div>
+
+  <div class="ab-kpi-card" style="border-left: 4px solid #7c3aed;">
+    <div class="ab-kpi-top">
+      <span class="ab-kpi-title" style="color: #7c3aed;">Custo por KM (R$/km)</span>
+      <i class="fa-solid fa-road" style="color: #7c3aed;"></i>
+    </div>
+    <div class="ab-kpi-val">R$ {{ kpis.custo_medio_km|moeda }}</div>
+    <div class="ab-kpi-sub">{{ kpis.km_rodado_total }} km rodados no período</div>
+  </div>
+
+  <div class="ab-kpi-card" style="border-left: 4px solid #0ea5e9;">
+    <div class="ab-kpi-top">
+      <span class="ab-kpi-title" style="color: #0369a1;">Arla 32 / Diesel</span>
+      <i class="fa-solid fa-flask" style="color: #0ea5e9;"></i>
+    </div>
+    <div class="ab-kpi-val">{{ kpis.arla_diesel_pct }}%</div>
+    <div class="ab-kpi-sub">{{ kpis.litros_arla }} L · Ideal: <strong>3% a 5%</strong></div>
+  </div>
+
+  <div class="ab-kpi-card" style="border-left: 4px solid {% if kpis.pendentes_auditoria > 0 %}#f59e0b{% else %}#10b981{% endif %};">
+    <div class="ab-kpi-top">
+      <span class="ab-kpi-title" style="color: #b45309;">Auditoria & Alertas</span>
+      <i class="fa-solid fa-shield-halved" style="color: #f59e0b;"></i>
+    </div>
+    <div class="ab-kpi-val" style="color: {% if kpis.pendentes_auditoria > 0 %}#b45309{% else %}#047857{% endif %};">{{ kpis.pendentes_auditoria }}</div>
+    <div class="ab-kpi-sub">{{ kpis.total_lancamentos }} lançamentos · {{ kpis.alertas_consumo }} desvios</div>
+  </div>
+</div>
+
+<!-- ABAS DE NAVEGAÇÃO INTERNA -->
+<div class="ab-tabs">
+  <button class="ab-tab-btn active" onclick="switchAbTab('tab-painel', this)">
+    <i class="fa-solid fa-chart-line"></i> Painel & Lançamentos ({{ kpis.total_lancamentos }})
+  </button>
+  <button class="ab-tab-btn" onclick="switchAbTab('tab-onibus', this)">
+    <i class="fa-solid fa-bus"></i> Ranking por Ônibus / Ofensores ({{ ranking_onibus|length }})
+  </button>
+  <button class="ab-tab-btn" onclick="switchAbTab('tab-itinerarios', this)">
+    <i class="fa-solid fa-route"></i> Itinerários & Eco-Driving Motoristas
+  </button>
+  <button class="ab-tab-btn" onclick="switchAbTab('tab-cadastros', this)">
+    <i class="fa-solid fa-database"></i> Cadastros Base (Dimensões)
+  </button>
+</div>
+
+<!-- ==========================================================================
+     ABA 1: PAINEL EXECUTIVO (GRÁFICOS + TABELA DE LANÇAMENTOS)
+     ========================================================================== -->
+<div id="tab-painel" class="ab-tab-pane active">
+  <div class="ab-charts-grid">
+    <div class="ab-panel">
+      <div class="ab-panel-head">
+        <div class="ab-panel-title"><i class="fa-solid fa-chart-area" style="color: #0284c7;"></i> Evolução Temporal — Volume (Litros) x Gasto Total (R$)</div>
+        <span class="ab-badge b-info">Projeção Mês: R$ {{ kpis.projecao_mensal|moeda }}</span>
+      </div>
+      <div class="ab-panel-body" style="height: 270px;">
+        <canvas id="chartTemporalAbast"></canvas>
+      </div>
+    </div>
+
+    <div class="ab-panel">
+      <div class="ab-panel-head">
+        <div class="ab-panel-title"><i class="fa-solid fa-route" style="color: #7c3aed;"></i> Custo/KM (R$) vs Consumo (km/L) por Linha</div>
+        <span class="ab-badge b-purple">Precificação de Itinerários</span>
+      </div>
+      <div class="ab-panel-body" style="height: 270px;">
+        <canvas id="chartItinerarioAbast"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- TABELA DE LANÇAMENTOS -->
+  <div class="ab-panel">
+    <div class="ab-panel-head">
+      <div class="ab-panel-title"><i class="fa-solid fa-list-ul" style="color: #0284c7;"></i> Registro Analítico de Abastecimentos & Auditoria</div>
+      <div style="display: flex; gap: 8px; align-items: center;">
+        <input type="text" id="buscaAbast" oninput="filtrarTabelaAbast()" placeholder="Buscar prefixo, placa, linha, motorista..."
+          style="padding: 6px 11px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 12px; width: 250px;">
+      </div>
+    </div>
+    <div style="overflow-x: auto;">
+      <table class="ab-table" id="tabelaAbastecimentos">
+        <thead>
+          <tr>
+            <th>Protocolo / Data</th>
+            <th>Ônibus / Placa</th>
+            <th>Itinerário & Motorista</th>
+            <th>Insumo / Posto</th>
+            <th>Hodômetro (KM)</th>
+            <th>Volume / Valor</th>
+            <th>Eficiência (km/L & R$/km)</th>
+            <th>Auditoria / Alerta</th>
+            <th style="text-align: right;">Ação</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in lancamentos %}
+          <tr>
+            <td>
+              <strong style="color: #0284c7; font-family: monospace;">{{ r.protocolo }}</strong>
+              <div style="font-size: 11px; color: #64748b;">{{ r.data_hora }}</div>
+              <div style="font-size: 10px; color: #94a3b8;">Apont: {{ r.apontador_nome }}</div>
+            </td>
+            <td>
+              <strong style="color: #0f172a; font-size: 12.5px;"><i class="fa-solid fa-bus" style="color: #0284c7;"></i> Carro {{ r.prefixo }}</strong>
+              <div style="font-size: 11px; color: #475569; font-family: monospace;">{{ r.placa }}</div>
+            </td>
+            <td style="max-width: 210px;">
+              <div style="font-weight: 700; color: #1e293b; font-size: 11.5px;">{{ r.linha_nome }}</div>
+              <div style="font-size: 11px; color: #64748b;"><i class="fa-solid fa-id-badge"></i> {{ r.motorista_nome }}</div>
+            </td>
+            <td style="max-width: 190px;">
+              {% if r.tipo_combustivel == 'Arla 32' %}
+              <span class="ab-badge b-info"><i class="fa-solid fa-flask"></i> Arla 32</span>
+              {% else %}
+              <span class="ab-badge b-gray"><i class="fa-solid fa-gas-pump"></i> {{ r.tipo_combustivel }}</span>
+              {% endif %}
+              <div style="font-size: 10.5px; color: #64748b; margin-top: 3px;">{{ r.posto_nome }}</div>
+            </td>
+            <td>
+              {% if r.tipo_combustivel == 'Arla 32' %}
+              <span style="font-size: 11px; color: #64748b;">Não altera KM Diesel</span>
+              {% else %}
+              <div style="font-weight: 700; color: #0f172a;">{{ r.km_atual|int }} km</div>
+              <div style="font-size: 10.5px; color: #64748b;">Ant: {{ r.km_anterior|int }} · <strong style="color: #0284c7;">+{{ r.km_rodado|int }} km</strong></div>
+              {% endif %}
+            </td>
+            <td>
+              <div style="font-weight: 800; color: #0f172a;">{{ r.litros }} L {% if r.tanque_cheio == 'Não' %}<span class="ab-badge b-gray" style="font-size: 9px; padding: 1px 5px;">Parcial</span>{% endif %}</div>
+              <div style="font-size: 11px; color: #047857; font-weight: 700;">R$ {{ r.valor_total|moeda }}</div>
+              <div style="font-size: 10px; color: #64748b;">R$ {{ r.valor_unitario|moeda }}/L</div>
+            </td>
+            <td>
+              {% if r.tipo_combustivel == 'Arla 32' %}
+              <span class="ab-badge b-info">Insumo SCR</span>
+              {% elif r.media_kml is not none %}
+              <div style="font-weight: 800; font-size: 12.5px; color: {% if r.desvio_meta_pct is not none and r.desvio_meta_pct <= -15 %}#dc2626{% elif r.desvio_meta_pct is not none and r.desvio_meta_pct < 0 %}#d97706{% else %}#047857{% endif %};">
+                {{ r.media_kml }} km/L
+                {% if r.desvio_meta_pct is not none %}
+                <span style="font-size: 10.5px;">({% if r.desvio_meta_pct > 0 %}+{% endif %}{{ r.desvio_meta_pct }}%)</span>
+                {% endif %}
+              </div>
+              <div style="font-size: 11px; color: #475569;"><strong>R$ {{ r.custo_por_km|moeda }}/km</strong> · Meta {{ r.meta_kml_ref }}</div>
+              {% else %}
+              <span class="ab-badge b-gray">Tanque Parcial</span>
+              {% if r.custo_por_km %}<div style="font-size: 10.5px; color: #64748b; margin-top: 2px;">Est: R$ {{ r.custo_por_km|moeda }}/km</div>{% endif %}
+              {% endif %}
+            </td>
+            <td>
+              {% if r.alerta_anomalia in ('Alerta Consumo', 'Alerta Capacidade', 'Virada Hodômetro') %}
+              <span class="ab-badge b-crit"><i class="fa-solid fa-triangle-exclamation"></i> {{ r.alerta_anomalia }}</span>
+              {% elif r.alerta_anomalia == 'Arla 32' %}
+              <span class="ab-badge b-info">Arla 32</span>
+              {% else %}
+              <span class="ab-badge b-ok"><i class="fa-solid fa-check"></i> Normal</span>
+              {% endif %}
+              <div style="font-size: 10.5px; margin-top: 3px; font-weight: 700; color: {% if r.status_auditoria == 'Pendente Auditoria' %}#b45309{% elif r.status_auditoria == 'Divergência Apontada' %}#dc2626{% else %}#475569{% endif %};">
+                {{ r.status_auditoria }}
+              </div>
+              {% if r.parecer_gestor %}
+              <div style="font-size: 10px; color: #64748b; max-width: 170px;" title="{{ r.parecer_gestor }}">
+                <i class="fa-solid fa-comment-dots"></i> {{ r.parecer_gestor[:42] }}{% if r.parecer_gestor|length > 42 %}...{% endif %}
+              </div>
+              {% endif %}
+            </td>
+            <td style="text-align: right; white-space: nowrap;">
+              {% if r.foto_comprovante %}
+              <a href="{{ r.foto_comprovante }}" target="_blank" title="Ver comprovante / foto do hodômetro"
+                style="background: #f1f5f9; color: #0284c7; padding: 5px 8px; border-radius: 6px; font-size: 11px; text-decoration: none; margin-right: 4px;">
+                <i class="fa-solid fa-image"></i>
+              </a>
+              {% endif %}
+              {% if pode_aprovar %}
+              <button onclick="openModalAuditoria({{ r.id }}, '{{ r.protocolo }}', 'Carro {{ r.prefixo }} ({{ r.placa }})', '{{ r.alerta_anomalia }}', '{{ r.media_kml or '-' }} km/L')"
+                style="background: {% if r.status_auditoria == 'Pendente Auditoria' %}#f59e0b{% else %}#0f172a{% endif %}; color: #fff; border: none; padding: 5px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer;">
+                <i class="fa-solid fa-gavel"></i> Auditar
+              </button>
+              {% else %}
+              <span style="font-size: 10.5px; color: #94a3b8;"><i class="fa-solid fa-lock"></i> Gestão</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="9" style="text-align: center; padding: 34px; color: #64748b;">
+              Nenhum abastecimento encontrado para o filtro selecionado.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     ABA 2: RANKING POR ÔNIBUS (PIOR MÉDIA / MAIOR CUSTO POR KM)
+     ========================================================================== -->
+<div id="tab-onibus" class="ab-tab-pane">
+  <div class="ab-panel">
+    <div class="ab-panel-head">
+      <div class="ab-panel-title"><i class="fa-solid fa-triangle-exclamation" style="color: #dc2626;"></i> Ranking de Ônibus — Ofensores de Consumo (km/L) & Custo/KM</div>
+      <span style="font-size: 11.5px; color: #64748b;">Ordenado do maior desvio negativo para o melhor desempenho (alerta automático de oficina).</span>
+    </div>
+    <div style="overflow-x: auto;">
+      <table class="ab-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Prefixo / Placa</th>
+            <th>Modelo / Chassi</th>
+            <th>Idade / Status</th>
+            <th>KM Rodado</th>
+            <th>Litros Diesel</th>
+            <th>Gasto Total</th>
+            <th>Média Real vs Meta</th>
+            <th>Custo/KM</th>
+            <th>Diagnóstico Preventivo</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in ranking_onibus %}
+          <tr>
+            <td><strong>{{ loop.index }}º</strong></td>
+            <td>
+              <strong style="color: #0284c7;">Carro {{ b.prefixo }}</strong>
+              <div style="font-size: 11px; color: #64748b; font-family: monospace;">{{ b.placa }}</div>
+            </td>
+            <td style="font-size: 11.5px;">{{ b.modelo_chassi }}</td>
+            <td>
+              <strong>{{ b.idade_anos }} anos</strong>
+              <div style="font-size: 10.5px; color: #64748b;">{{ b.status }}</div>
+            </td>
+            <td><strong>{{ b.km_rodado|int }} km</strong></td>
+            <td>{{ b.litros_diesel }} L</td>
+            <td><strong>R$ {{ b.gasto_total|moeda }}</strong></td>
+            <td>
+              <strong style="color: {% if b.diag_cls == 'critico' %}#dc2626{% elif b.diag_cls == 'atencao' %}#d97706{% else %}#047857{% endif %};">
+                {{ b.media_kml }} km/L
+              </strong>
+              <div style="font-size: 10.5px; color: #64748b;">Meta: {{ b.meta_kml }} ({% if b.desvio_pct > 0 %}+{% endif %}{{ b.desvio_pct }}%)</div>
+            </td>
+            <td><strong style="color: #0f172a;">R$ {{ b.custo_km|moeda }}/km</strong></td>
+            <td>
+              {% if b.diag_cls == 'critico' %}
+              <span class="ab-badge b-crit"><i class="fa-solid fa-wrench"></i> {{ b.diagnostico }}</span>
+              {% elif b.diag_cls == 'atencao' %}
+              <span class="ab-badge b-warn"><i class="fa-solid fa-circle-exclamation"></i> {{ b.diagnostico }}</span>
+              {% else %}
+              <span class="ab-badge b-ok"><i class="fa-solid fa-circle-check"></i> {{ b.diagnostico }}</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="10" style="text-align: center; padding: 28px; color: #64748b;">Sem dados de Diesel no período selecionado.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     ABA 3: ITINERÁRIOS & ECO-DRIVING MOTORISTAS
+     ========================================================================== -->
+<div id="tab-itinerarios" class="ab-tab-pane">
+  <div class="ab-panel">
+    <div class="ab-panel-head">
+      <div class="ab-panel-title"><i class="fa-solid fa-route" style="color: #7c3aed;"></i> Custo de Combustível por Itinerário & Custo Médio por Viagem</div>
+      <span style="font-size: 11.5px; color: #64748b;">Comparativo entre linhas urbanas (aclive/trânsito) x rodoviárias/fretamento.</span>
+    </div>
+    <div style="overflow-x: auto;">
+      <table class="ab-table">
+        <thead>
+          <tr>
+            <th>Linha / Itinerário</th>
+            <th>Operação</th>
+            <th>Dist. Viagem</th>
+            <th>KM Rodado</th>
+            <th>Diesel (L)</th>
+            <th>Gasto Total</th>
+            <th>Média Real vs Meta</th>
+            <th>Custo/KM</th>
+            <th>Custo Médio / Viagem</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for it in ranking_itinerarios %}
+          <tr>
+            <td><strong>{{ it.nome }}</strong></td>
+            <td><span class="ab-badge b-purple">{{ it.tipo_operacao }}</span></td>
+            <td>{{ it.distancia_viagem_km }} km</td>
+            <td>{{ it.km_rodado|int }} km</td>
+            <td>{{ it.litros_diesel }} L</td>
+            <td><strong>R$ {{ it.gasto_total|moeda }}</strong></td>
+            <td>
+              <strong style="color: {% if it.desvio_pct < -5 %}#dc2626{% else %}#047857{% endif %};">{{ it.media_kml }} km/L</strong>
+              <span style="font-size: 10.5px; color: #64748b;">(Meta {{ it.meta_kml }})</span>
+            </td>
+            <td><strong style="color: #0284c7;">R$ {{ it.custo_km|moeda }}/km</strong></td>
+            <td><strong style="color: #0f172a; font-size: 12.5px;">R$ {{ it.custo_viagem|moeda }}</strong></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="9" style="text-align: center; padding: 26px; color: #64748b;">Sem dados de itinerários neste período.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="ab-panel">
+    <div class="ab-panel-head">
+      <div class="ab-panel-title"><i class="fa-solid fa-user-tie" style="color: #059669;"></i> Ranking Eco-Driving — Desempenho de Consumo por Motorista</div>
+      <span style="font-size: 11.5px; color: #64748b;">Cruzamento condutor x veículo para orientar reciclagem no DHO & Treinamento.</span>
+    </div>
+    <div style="overflow-x: auto;">
+      <table class="ab-table">
+        <thead>
+          <tr>
+            <th>Pos.</th>
+            <th>Motorista</th>
+            <th>Ônibus Operados</th>
+            <th>KM Rodado</th>
+            <th>Diesel (L)</th>
+            <th>Média (km/L)</th>
+            <th>Custo/KM</th>
+            <th>Desvio vs Meta</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in ranking_motoristas %}
+          <tr>
+            <td><strong>{{ loop.index }}º</strong></td>
+            <td><strong>{{ m.nome }}</strong></td>
+            <td style="font-family: monospace; font-size: 11.5px;">{{ m.carros }}</td>
+            <td>{{ m.km_rodado|int }} km</td>
+            <td>{{ m.litros_diesel }} L</td>
+            <td><strong>{{ m.media_kml }} km/L</strong></td>
+            <td>R$ {{ m.custo_km|moeda }}/km</td>
+            <td>
+              {% if m.desvio_pct >= 0 %}
+              <span class="ab-badge b-ok">+{{ m.desvio_pct }}% (Eco-Driver)</span>
+              {% elif m.desvio_pct > -12 %}
+              <span class="ab-badge b-warn">{{ m.desvio_pct }}% (Atenção)</span>
+              {% else %}
+              <span class="ab-badge b-crit">{{ m.desvio_pct }}% (Treinar DHO)</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="8" style="text-align: center; padding: 26px; color: #64748b;">Sem dados de motoristas neste período.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     ABA 4: CADASTROS BASE (TABELAS DIMENSÃO)
+     ========================================================================== -->
+<div id="tab-cadastros" class="ab-tab-pane">
+  <div class="cadastros-grid">
+    <!-- VEÍCULOS -->
+    <div class="ab-panel">
+      <div class="ab-panel-head">
+        <div class="ab-panel-title"><i class="fa-solid fa-bus" style="color: #0284c7;"></i> Veículos / Ônibus ({{ veiculos|length }})</div>
+        <button onclick="openModalCadastro('modalCadVeiculo')" style="background: #0284c7; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; font-size: 11.5px; font-weight: 700; cursor: pointer;">
+          <i class="fa-solid fa-plus"></i> Novo Ônibus
+        </button>
+      </div>
+      <div style="overflow-x: auto; max-height: 330px;">
+        <table class="ab-table">
+          <thead><tr><th>Prefixo / Placa</th><th>Modelo / Ano</th><th>Tanque / Meta</th><th>Último KM</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for v in veiculos %}
+            <tr>
+              <td><strong>{{ v.prefixo }}</strong><div style="font-size: 10.5px; color: #64748b; font-family: monospace;">{{ v.placa }}</div></td>
+              <td style="font-size: 11px;">{{ v.modelo_chassi }} <br><strong style="color: #0284c7;">Ano {{ v.ano_fabricacao }}</strong></td>
+              <td>{{ v.capacidade_tanque|int }} L<div style="font-size: 10.5px; color: #047857;">Meta {{ v.meta_kml }} km/L</div></td>
+              <td><strong>{{ v.km_atual_referencia|int }}</strong></td>
+              <td><span class="ab-badge {% if v.status == 'Em Linha' %}b-ok{% elif v.status == 'Reserva' %}b-info{% else %}b-warn{% endif %}">{{ v.status }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ITINERÁRIOS -->
+    <div class="ab-panel">
+      <div class="ab-panel-head">
+        <div class="ab-panel-title"><i class="fa-solid fa-route" style="color: #7c3aed;"></i> Itinerários / Linhas ({{ itinerarios|length }})</div>
+        <button onclick="openModalCadastro('modalCadItinerario')" style="background: #7c3aed; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; font-size: 11.5px; font-weight: 700; cursor: pointer;">
+          <i class="fa-solid fa-plus"></i> Nova Linha
+        </button>
+      </div>
+      <div style="overflow-x: auto; max-height: 330px;">
+        <table class="ab-table">
+          <thead><tr><th>Cód.</th><th>Nome do Itinerário</th><th>Tipo</th><th>Dist. Viagem</th><th>Meta km/L</th></tr></thead>
+          <tbody>
+            {% for it in itinerarios %}
+            <tr>
+              <td><strong>{{ it.codigo }}</strong></td>
+              <td>{{ it.nome }}</td>
+              <td><span class="ab-badge b-purple">{{ it.tipo_operacao }}</span></td>
+              <td>{{ it.distancia_viagem_km }} km</td>
+              <td><strong>{{ it.meta_kml_linha }}</strong></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- MOTORISTAS -->
+    <div class="ab-panel">
+      <div class="ab-panel-head">
+        <div class="ab-panel-title"><i class="fa-solid fa-id-badge" style="color: #059669;"></i> Motoristas / Operadores ({{ motoristas|length }})</div>
+        <button onclick="openModalCadastro('modalCadMotorista')" style="background: #059669; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; font-size: 11.5px; font-weight: 700; cursor: pointer;">
+          <i class="fa-solid fa-plus"></i> Novo Motorista
+        </button>
+      </div>
+      <div style="overflow-x: auto; max-height: 290px;">
+        <table class="ab-table">
+          <thead><tr><th>Matrícula</th><th>Nome Completo</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for m in motoristas %}
+            <tr>
+              <td style="font-family: monospace;"><strong>{{ m.matricula }}</strong></td>
+              <td>{{ m.nome }}</td>
+              <td><span class="ab-badge b-ok">{{ m.status }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- POSTOS / BOMBAS -->
+    <div class="ab-panel">
+      <div class="ab-panel-head">
+        <div class="ab-panel-title"><i class="fa-solid fa-gas-pump" style="color: #d97706;"></i> Postos & Bombas Internas ({{ postos|length }})</div>
+        <button onclick="openModalCadastro('modalCadPosto')" style="background: #d97706; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; font-size: 11.5px; font-weight: 700; cursor: pointer;">
+          <i class="fa-solid fa-plus"></i> Novo Posto/Bomba
+        </button>
+      </div>
+      <div style="overflow-x: auto; max-height: 290px;">
+        <table class="ab-table">
+          <thead><tr><th>Nome</th><th>Tipo</th><th>Insumo Padrão</th><th>Custo Médio</th></tr></thead>
+          <tbody>
+            {% for p in postos %}
+            <tr>
+              <td><strong>{{ p.nome }}</strong></td>
+              <td><span class="ab-badge {% if p.tipo == 'Bomba Interna' %}b-info{% else %}b-warn{% endif %}">{{ p.tipo }}</span></td>
+              <td>{{ p.combustivel_padrao }}</td>
+              <td><strong>R$ {{ p.custo_medio_litro|moeda }}/L</strong></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     MODAL 1: REGISTRAR NOVO ABASTECIMENTO (COM TRAVAS & CÁLCULO AO VIVO)
+     ========================================================================== -->
+<div class="modal-overlay" id="modalNovoAbastecimento" onclick="if(event.target === this) closeModalAbastecimento()">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3><i class="fa-solid fa-gas-pump" style="color: #38bdf8;"></i> Registrar Abastecimento da Frota</h3>
+      <button class="modal-close" onclick="closeModalAbastecimento()">&times;</button>
+    </div>
+
+    <form action="/abastecimento/novo" method="POST" enctype="multipart/form-data" id="formNovoAbast" onsubmit="return validarEnvioAbastecimento(event)">
+      <div class="modal-body">
+        <!-- LIVE CALCULATOR BOX -->
+        <div class="live-calc-box">
+          <div class="lc-item"><span>KM Anterior</span><strong id="lcKmAnt">--</strong></div>
+          <div class="lc-item"><span>KM Rodado</span><strong id="lcKmRod">--</strong></div>
+          <div class="lc-item"><span>Média Calc.</span><strong id="lcMedia">--</strong></div>
+          <div class="lc-item"><span>Custo / KM</span><strong id="lcCustoKm">--</strong></div>
+          <div class="lc-item"><span>Gasto Total</span><strong id="lcTotal" style="color: #34d399;">R$ 0,00</strong></div>
+        </div>
+
+        <!-- ALERTAS DE VALIDAÇÃO EM TEMPO REAL -->
+        <div id="alertaHodometro" class="validation-alert val-danger">
+          <i class="fa-solid fa-ban" style="font-size: 16px;"></i>
+          <span id="txtAlertaHodometro">Trava de Hodômetro: KM Atual deve ser maior que o KM Anterior!</span>
+        </div>
+        <div id="alertaAnomalia" class="validation-alert val-warn">
+          <i class="fa-solid fa-triangle-exclamation" style="font-size: 16px;"></i>
+          <span id="txtAlertaAnomalia">Atenção: Consumo fora da faixa esperada ou acima da capacidade do tanque.</span>
+        </div>
+
+        <div class="f-row-3">
+          <div>
+            <label class="f-label">Data e Hora *</label>
+            <input type="datetime-local" name="data_hora" class="f-input" value="{{ agora_iso }}" required>
+          </div>
+          <div>
+            <label class="f-label">Ônibus (Prefixo / Placa) *</label>
+            <select name="veiculo_id" id="selVeiculo" class="f-select" required onchange="onSelectVeiculo()">
+              <option value="">Selecione o ônibus...</option>
+              {% for v in veiculos %}
+              <option value="{{ v.id }}"
+                data-prefixo="{{ v.prefixo }}"
+                data-placa="{{ v.placa }}"
+                data-km="{{ v.km_atual_referencia }}"
+                data-cap="{{ v.capacidade_tanque }}"
+                data-meta="{{ v.meta_kml }}"
+                data-modelo="{{ v.modelo_chassi }}">
+                Carro {{ v.prefixo }} · {{ v.placa }} (Tanque {{ v.capacidade_tanque|int }}L)
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="f-label">Placa / Tanque (Auto)</label>
+            <input type="text" id="infoPlacaTanque" class="f-input f-readonly" readonly placeholder="Selecione o carro">
+          </div>
+        </div>
+
+        <div class="f-row-2">
+          <div>
+            <label class="f-label">Itinerário / Linha Operada *</label>
+            <select name="itinerario_id" class="f-select" required>
+              <option value="">Selecione a linha...</option>
+              {% for it in itinerarios %}
+              <option value="{{ it.id }}">{{ it.nome }} ({{ it.tipo_operacao }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="f-label">Motorista / Operador (Recomendado)</label>
+            <select name="motorista_id" class="f-select">
+              <option value="">Não informado / Troca de turno</option>
+              {% for m in motoristas %}
+              <option value="{{ m.id }}">{{ m.nome }} ({{ m.matricula }})</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="f-row-3">
+          <div>
+            <label class="f-label">Posto / Bomba *</label>
+            <select name="posto_id" id="selPosto" class="f-select" required onchange="onSelectPosto()">
+              <option value="">Selecione o posto/bomba...</option>
+              {% for p in postos %}
+              <option value="{{ p.id }}"
+                data-tipo="{{ p.tipo }}"
+                data-comb="{{ p.combustivel_padrao }}"
+                data-preco="{{ p.custo_medio_litro }}">
+                {{ p.nome }}
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="f-label">Combustível / Insumo *</label>
+            <select name="tipo_combustivel" id="selCombustivel" class="f-select" required onchange="recalcularLive()">
+              <option value="Diesel S10">Diesel S10</option>
+              <option value="Diesel S500">Diesel S500</option>
+              <option value="Arla 32">Arla 32 (Separado do km/L)</option>
+            </select>
+          </div>
+          <div>
+            <label class="f-label">Tanque Cheio? *</label>
+            <select name="tanque_cheio" id="selTanqueCheio" class="f-select" onchange="recalcularLive()">
+              <option value="Sim">Sim (Completou automático)</option>
+              <option value="Não">Não (Abastecimento parcial)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="f-row-3">
+          <div>
+            <label class="f-label">KM Atual (Hodômetro) *</label>
+            <input type="number" step="0.1" name="km_atual" id="inpKmAtual" class="f-input" placeholder="Ex: 118820" oninput="recalcularLive()" required>
+          </div>
+          <div>
+            <label class="f-label">Litros Abastecidos *</label>
+            <input type="number" step="0.01" name="litros" id="inpLitros" class="f-input" placeholder="Ex: 132.50" oninput="recalcularLive()" required>
+          </div>
+          <div>
+            <label class="f-label">Valor Unitário (R$/L) *</label>
+            <input type="number" step="0.01" name="valor_unitario" id="inpValorUnit" class="f-input" placeholder="Ex: 5.84" oninput="recalcularLive()" required>
+          </div>
+        </div>
+
+        <div class="f-row-2" style="align-items: center;">
+          <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 7px; padding: 9px 12px;">
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 11.5px; font-weight: 700; color: #334155;">
+              <input type="checkbox" name="virada_hodometro" id="chkVirada" value="1" onchange="recalcularLive()">
+              <span>Troca / Virada de Hodômetro (libera KM menor com auditoria)</span>
+            </label>
+          </div>
+          <div>
+            <label class="f-label">Foto do Comprovante / Hodômetro (Auditoria)</label>
+            <input type="file" name="foto_comprovante" accept=".jpg,.jpeg,.png,.webp,.pdf" class="f-input" style="padding: 6px;">
+          </div>
+        </div>
+
+        <div>
+          <label class="f-label">Observações Operacionais / Justificativa</label>
+          <textarea name="observacoes" id="inpObs" rows="2" class="f-textarea" placeholder="Ex: Abastecimento padrão de retorno de linha, ou justificativa de divergência..."></textarea>
+        </div>
+      </div>
+
+      <div class="modal-foot">
+        <button type="button" onclick="closeModalAbastecimento()"
+          style="background: #e2e8f0; color: #334155; border: none; padding: 9px 16px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer;">Cancelar</button>
+        <button type="submit" id="btnSalvarAbast"
+          style="background: #0284c7; color: #ffffff; border: none; padding: 9px 20px; border-radius: 7px; font-size: 12.5px; font-weight: 700; cursor: pointer;">
+          <i class="fa-solid fa-check"></i> Salvar Abastecimento
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     MODAL 2: AUDITORIA EXCLUSIVA DIRETORIA / GERÊNCIA OPERACIONAL
+     ========================================================================== -->
+<div class="modal-overlay" id="modalAuditoriaAbast" onclick="if(event.target === this) closeModalAuditoria()">
+  <div class="modal-card" style="max-width: 540px;">
+    <div class="modal-head" style="background: linear-gradient(135deg, #7c2d12 0%, #9a3412 100%);">
+      <h3><i class="fa-solid fa-gavel" style="color: #fdba74;"></i> Auditoria de Abastecimento (Diretoria / Gestão)</h3>
+      <button class="modal-close" onclick="closeModalAuditoria()">&times;</button>
+    </div>
+    <form id="formAuditoriaAbast" method="POST">
+      <div class="modal-body">
+        <div style="background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 12px; margin-bottom: 14px; font-size: 12px;">
+          <div><strong>Protocolo:</strong> <span id="audProt" style="font-family: monospace;"></span> · <strong id="audCarro"></strong></div>
+          <div style="margin-top: 3px;"><strong>Alerta:</strong> <span id="audAlerta"></span> · <strong>Média:</strong> <span id="audMedia"></span></div>
+        </div>
+        <div style="margin-bottom: 12px;">
+          <label class="f-label">Decisão da Auditoria *</label>
+          <select name="status_auditoria" class="f-select" required>
+            <option value="Auditado / Aprovado">Auditado / Aprovado (Justificado)</option>
+            <option value="Divergência Apontada">Divergência Apontada (Encaminhar Oficina / DHO)</option>
+            <option value="Pendente Auditoria">Manter em Investigação</option>
+          </select>
+        </div>
+        <div>
+          <label class="f-label">Parecer Técnico do Gestor *</label>
+          <textarea name="parecer_gestor" rows="3" class="f-textarea" required placeholder="Ex: Confirmado vazamento no bico injetor — aberta OS preventiva na oficina."></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" onclick="closeModalAuditoria()" style="background: #e2e8f0; color: #334155; border: none; padding: 8px 14px; border-radius: 7px; font-size: 12px; cursor: pointer;">Cancelar</button>
+        <button type="submit" style="background: #ea580c; color: #fff; border: none; padding: 8px 18px; border-radius: 7px; font-size: 12px; font-weight: 700; cursor: pointer;">Homologar Auditoria</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAIS CADASTROS BASE -->
+<div class="modal-overlay" id="modalCadVeiculo" onclick="if(event.target === this) closeModalCadastro('modalCadVeiculo')">
+  <div class="modal-card" style="max-width: 580px;">
+    <div class="modal-head"><h3><i class="fa-solid fa-bus"></i> Cadastrar Novo Ônibus na Frota</h3><button class="modal-close" onclick="closeModalCadastro('modalCadVeiculo')">&times;</button></div>
+    <form action="/abastecimento/cadastro/veiculo" method="POST">
+      <div class="modal-body">
+        <div class="f-row-2">
+          <div><label class="f-label">Prefixo *</label><input type="text" name="prefixo" class="f-input" placeholder="Ex: 5110" required></div>
+          <div><label class="f-label">Placa *</label><input type="text" name="placa" class="f-input" placeholder="Ex: FQL-5110" required></div>
+        </div>
+        <div style="margin-bottom: 12px;"><label class="f-label">Modelo / Chassi / Carroceria *</label><input type="text" name="modelo_chassi" class="f-input" placeholder="Ex: Marcopolo Torino / Mercedes-Benz OF-1721 Euro 6" required></div>
+        <div class="f-row-3">
+          <div><label class="f-label">Ano Fabricação *</label><input type="number" name="ano_fabricacao" class="f-input" value="2025" required></div>
+          <div><label class="f-label">Capacidade Tanque (L) *</label><input type="number" step="1" name="capacidade_tanque" class="f-input" value="300" required></div>
+          <div><label class="f-label">Meta Consumo (km/L) *</label><input type="number" step="0.05" name="meta_kml" class="f-input" value="2.90" required></div>
+        </div>
+        <div class="f-row-2">
+          <div><label class="f-label">KM Inicial (Hodômetro)</label><input type="number" step="0.1" name="km_atual_referencia" class="f-input" value="0"></div>
+          <div><label class="f-label">Status</label><select name="status" class="f-select"><option value="Em Linha">Em Linha</option><option value="Reserva">Reserva</option><option value="Em Manutenção">Em Manutenção</option></select></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" onclick="closeModalCadastro('modalCadVeiculo')" style="background: #e2e8f0; color: #334155; border: none; padding: 8px 14px; border-radius: 7px; font-size: 12px; cursor: pointer;">Cancelar</button>
+        <button type="submit" style="background: #0284c7; color: #fff; border: none; padding: 8px 18px; border-radius: 7px; font-size: 12px; font-weight: 700; cursor: pointer;">Salvar Ônibus</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalCadItinerario" onclick="if(event.target === this) closeModalCadastro('modalCadItinerario')">
+  <div class="modal-card" style="max-width: 540px;">
+    <div class="modal-head"><h3><i class="fa-solid fa-route"></i> Cadastrar Novo Itinerário / Linha</h3><button class="modal-close" onclick="closeModalCadastro('modalCadItinerario')">&times;</button></div>
+    <form action="/abastecimento/cadastro/itinerario" method="POST">
+      <div class="modal-body">
+        <div class="f-row-2">
+          <div><label class="f-label">Código Linha *</label><input type="text" name="codigo" class="f-input" placeholder="Ex: 102" required></div>
+          <div><label class="f-label">Tipo de Operação *</label><select name="tipo_operacao" class="f-select"><option value="Urbano">Urbano</option><option value="Rodoviário">Rodoviário</option><option value="Fretamento">Fretamento</option></select></div>
+        </div>
+        <div style="margin-bottom: 12px;"><label class="f-label">Nome da Linha *</label><input type="text" name="nome" class="f-input" placeholder="Ex: Linha 102 - Terminal Centro / Bairro Norte" required></div>
+        <div class="f-row-2">
+          <div><label class="f-label">Distância Padrão Ida/Volta (km) *</label><input type="number" step="0.1" name="distancia_viagem_km" class="f-input" value="28.0" required></div>
+          <div><label class="f-label">Meta Consumo Linha (km/L) *</label><input type="number" step="0.05" name="meta_kml_linha" class="f-input" value="2.75" required></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" onclick="closeModalCadastro('modalCadItinerario')" style="background: #e2e8f0; color: #334155; border: none; padding: 8px 14px; border-radius: 7px; font-size: 12px; cursor: pointer;">Cancelar</button>
+        <button type="submit" style="background: #7c3aed; color: #fff; border: none; padding: 8px 18px; border-radius: 7px; font-size: 12px; font-weight: 700; cursor: pointer;">Salvar Linha</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalCadMotorista" onclick="if(event.target === this) closeModalCadastro('modalCadMotorista')">
+  <div class="modal-card" style="max-width: 480px;">
+    <div class="modal-head"><h3><i class="fa-solid fa-id-badge"></i> Cadastrar Motorista</h3><button class="modal-close" onclick="closeModalCadastro('modalCadMotorista')">&times;</button></div>
+    <form action="/abastecimento/cadastro/motorista" method="POST">
+      <div class="modal-body">
+        <div style="margin-bottom: 12px;"><label class="f-label">Matrícula *</label><input type="text" name="matricula" class="f-input" placeholder="Ex: MOT-1290" required></div>
+        <div><label class="f-label">Nome Completo *</label><input type="text" name="nome" class="f-input" placeholder="Ex: José Carlos da Silva" required></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" onclick="closeModalCadastro('modalCadMotorista')" style="background: #e2e8f0; color: #334155; border: none; padding: 8px 14px; border-radius: 7px; font-size: 12px; cursor: pointer;">Cancelar</button>
+        <button type="submit" style="background: #059669; color: #fff; border: none; padding: 8px 18px; border-radius: 7px; font-size: 12px; font-weight: 700; cursor: pointer;">Salvar Motorista</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalCadPosto" onclick="if(event.target === this) closeModalCadastro('modalCadPosto')">
+  <div class="modal-card" style="max-width: 520px;">
+    <div class="modal-head"><h3><i class="fa-solid fa-gas-pump"></i> Cadastrar Posto / Bomba Interna</h3><button class="modal-close" onclick="closeModalCadastro('modalCadPosto')">&times;</button></div>
+    <form action="/abastecimento/cadastro/posto" method="POST">
+      <div class="modal-body">
+        <div style="margin-bottom: 12px;"><label class="f-label">Nome do Posto / Bomba *</label><input type="text" name="nome" class="f-input" placeholder="Ex: Bomba Interna 05 - Diesel S10" required></div>
+        <div class="f-row-3">
+          <div><label class="f-label">Tipo</label><select name="tipo" class="f-select"><option value="Bomba Interna">Bomba Interna</option><option value="Posto Conveniado">Posto Conveniado</option></select></div>
+          <div><label class="f-label">Combustível</label><select name="combustivel_padrao" class="f-select"><option value="Diesel S10">Diesel S10</option><option value="Diesel S500">Diesel S500</option><option value="Arla 32">Arla 32</option></select></div>
+          <div><label class="f-label">Custo Médio (R$/L)</label><input type="number" step="0.01" name="custo_medio_litro" class="f-input" value="5.84" required></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" onclick="closeModalCadastro('modalCadPosto')" style="background: #e2e8f0; color: #334155; border: none; padding: 8px 14px; border-radius: 7px; font-size: 12px; cursor: pointer;">Cancelar</button>
+        <button type="submit" style="background: #d97706; color: #fff; border: none; padding: 8px 18px; border-radius: 7px; font-size: 12px; font-weight: 700; cursor: pointer;">Salvar Posto/Bomba</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  // ==================== CONTROLE DE ABAS ====================
+  function switchAbTab(tabId, btnEl) {
+    document.querySelectorAll('.ab-tab-pane').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.ab-tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(tabId).classList.add('active');
+    if (btnEl) btnEl.classList.add('active');
+  }
+  if (window.location.hash === '#tab-cadastros') {
+    const btns = document.querySelectorAll('.ab-tab-btn');
+    if (btns[3]) switchAbTab('tab-cadastros', btns[3]);
+  }
+
+  // ==================== BUSCA NA TABELA ====================
+  function filtrarTabelaAbast() {
+    const q = (document.getElementById('buscaAbast').value || '').toLowerCase();
+    const rows = document.querySelectorAll('#tabelaAbastecimentos tbody tr');
+    rows.forEach(tr => {
+      tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+    });
+  }
+
+  // ==================== MODAIS ====================
+  function openModalAbastecimento() { document.getElementById('modalNovoAbastecimento').classList.add('is-active'); }
+  function closeModalAbastecimento() { document.getElementById('modalNovoAbastecimento').classList.remove('is-active'); }
+  function openModalCadastro(id) { document.getElementById(id).classList.add('is-active'); }
+  function closeModalCadastro(id) { document.getElementById(id).classList.remove('is-active'); }
+
+  function openModalAuditoria(id, prot, carro, alerta, media) {
+    document.getElementById('audProt').textContent = prot;
+    document.getElementById('audCarro').textContent = carro;
+    document.getElementById('audAlerta').textContent = alerta;
+    document.getElementById('audMedia').textContent = media;
+    document.getElementById('formAuditoriaAbast').action = '/abastecimento/auditar/' + id;
+    document.getElementById('modalAuditoriaAbast').classList.add('is-active');
+  }
+  function closeModalAuditoria() { document.getElementById('modalAuditoriaAbast').classList.remove('is-active'); }
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.modal-overlay.is-active').forEach(m => m.classList.remove('is-active'));
+    }
+  });
+
+  // ==================== AUTO-PREENCHIMENTO & TRAVAS EM TEMPO REAL ====================
+  let veicAtual = { km: 0, cap: 300, meta: 2.8, selecionado: false };
+  let bloqueioHodometro = false;
+  let precisaConfirmacaoAnomalia = false;
+  let msgAnomalia = '';
+
+  function onSelectVeiculo() {
+    const sel = document.getElementById('selVeiculo');
+    const opt = sel.options[sel.selectedIndex];
+    if (!opt || !opt.value) {
+      veicAtual.selecionado = false;
+      document.getElementById('infoPlacaTanque').value = '';
+      document.getElementById('lcKmAnt').textContent = '--';
+      recalcularLive();
+      return;
+    }
+    veicAtual = {
+      selecionado: true,
+      km: parseFloat(opt.dataset.km || '0'),
+      cap: parseFloat(opt.dataset.cap || '300'),
+      meta: parseFloat(opt.dataset.meta || '2.8'),
+      placa: opt.dataset.placa || '',
+      prefixo: opt.dataset.prefixo || ''
+    };
+    document.getElementById('infoPlacaTanque').value = `${veicAtual.placa} · Tanque ${veicAtual.cap}L · Meta ${veicAtual.meta}`;
+    document.getElementById('lcKmAnt').textContent = Math.round(veicAtual.km).toLocaleString('pt-BR') + ' km';
+    recalcularLive();
+  }
+
+  function onSelectPosto() {
+    const sel = document.getElementById('selPosto');
+    const opt = sel.options[sel.selectedIndex];
+    if (!opt || !opt.value) return;
+    const comb = opt.dataset.comb;
+    const preco = opt.dataset.preco;
+    if (comb) document.getElementById('selCombustivel').value = comb;
+    if (preco) document.getElementById('inpValorUnit').value = parseFloat(preco).toFixed(2);
+    recalcularLive();
+  }
+
+  function recalcularLive() {
+    const comb = document.getElementById('selCombustivel').value;
+    const tanqueCheio = document.getElementById('selTanqueCheio').value;
+    const kmAtual = parseFloat(document.getElementById('inpKmAtual').value || '0');
+    const litros = parseFloat(document.getElementById('inpLitros').value || '0');
+    const vUnit = parseFloat(document.getElementById('inpValorUnit').value || '0');
+    const virada = document.getElementById('chkVirada').checked;
+
+    const total = (litros > 0 && vUnit > 0) ? (litros * vUnit) : 0;
+    document.getElementById('lcTotal').textContent = 'R$ ' + total.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    const alHodo = document.getElementById('alertaHodometro');
+    const alAnom = document.getElementById('alertaAnomalia');
+    const btnSalvar = document.getElementById('btnSalvarAbast');
+
+    bloqueioHodometro = false;
+    precisaConfirmacaoAnomalia = false;
+    msgAnomalia = '';
+    alHodo.classList.remove('show');
+    alAnom.classList.remove('show');
+    btnSalvar.disabled = false;
+    btnSalvar.style.opacity = '1';
+
+    if (comb === 'Arla 32') {
+      document.getElementById('lcKmRod').textContent = 'Arla 32';
+      document.getElementById('lcMedia').textContent = 'Separado';
+      document.getElementById('lcCustoKm').textContent = '--';
+      document.getElementById('inpKmAtual').required = false;
+      return;
+    } else {
+      document.getElementById('inpKmAtual').required = true;
+    }
+
+    if (!veicAtual.selecionado) return;
+
+    if (kmAtual > 0) {
+      if (kmAtual <= veicAtual.km && !virada) {
+        bloqueioHodometro = true;
+        document.getElementById('txtAlertaHodometro').textContent =
+          `TRAVA DE HODÔMETRO: KM Atual (${kmAtual.toLocaleString('pt-BR')}) não pode ser menor ou igual ao KM Anterior (${veicAtual.km.toLocaleString('pt-BR')}) do Carro ${veicAtual.prefixo}.`;
+        alHodo.classList.add('show');
+        btnSalvar.disabled = true;
+        btnSalvar.style.opacity = '0.5';
+        document.getElementById('lcKmRod').textContent = 'ERRO';
+        document.getElementById('lcMedia').textContent = '--';
+        document.getElementById('lcCustoKm').textContent = '--';
+        return;
+      }
+
+      const kmRod = virada ? kmAtual : (kmAtual - veicAtual.km);
+      document.getElementById('lcKmRod').textContent = Math.round(kmRod).toLocaleString('pt-BR') + ' km';
+
+      if (litros > 0 && kmRod > 0) {
+        const custoKm = total > 0 ? (total / kmRod) : 0;
+        document.getElementById('lcCustoKm').textContent = 'R$ ' + custoKm.toFixed(2).replace('.', ',');
+
+        let alertas = [];
+        if (litros > veicAtual.cap) {
+          alertas.push(`Litragem (${litros}L) ultrapassa a capacidade do tanque (${veicAtual.cap}L)`);
+        }
+        if (tanqueCheio === 'Sim') {
+          const media = kmRod / litros;
+          const desvio = ((media - veicAtual.meta) / veicAtual.meta) * 100;
+          document.getElementById('lcMedia').textContent = `${media.toFixed(2)} km/L (${desvio >= 0 ? '+' : ''}${desvio.toFixed(0)}%)`;
+          if (media < 1.5 || media > 6.0) {
+            alertas.push(`Autonomia improvável (${media.toFixed(2)} km/L — faixa normal 1,5 a 6,0 km/L)`);
+          } else if (desvio <= -18) {
+            alertas.push(`Consumo ${Math.abs(desvio).toFixed(1)}% abaixo da meta (${veicAtual.meta} km/L)`);
+          }
+        } else {
+          document.getElementById('lcMedia').textContent = 'Parcial';
+        }
+
+        if (alertas.length > 0) {
+          precisaConfirmacaoAnomalia = true;
+          msgAnomalia = alertas.join(' | ');
+          document.getElementById('txtAlertaAnomalia').textContent =
+            'ALERTA DE AUDITORIA: ' + msgAnomalia + '. Ao salvar, será enviado para auditoria da Diretoria/Gestão.';
+          alAnom.classList.add('show');
+        }
+      }
+    }
+  }
+
+  function validarEnvioAbastecimento(e) {
+    if (bloqueioHodometro) {
+      e.preventDefault();
+      alert('Salvamento bloqueado pela trava de hodômetro! Corrija o KM Atual ou marque Troca/Virada de Hodômetro.');
+      return false;
+    }
+    if (document.getElementById('chkVirada').checked && !document.getElementById('inpObs').value.trim()) {
+      e.preventDefault();
+      alert('Para registrar Troca/Virada de Hodômetro, informe obrigatoriamente a justificativa no campo Observações.');
+      return false;
+    }
+    if (precisaConfirmacaoAnomalia) {
+      const ok = confirm('ALERTA DE AUTONOMIA / CAPACIDADE:\n\n' + msgAnomalia + '\n\nDeseja confirmar o lançamento mesmo assim (será enviado para auditoria do Gestor)?');
+      if (!ok) {
+        e.preventDefault();
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // ==================== GRÁFICOS CHART.JS ====================
+  const chartTemporalData = {{ chart_temporal|tojson }};
+  const chartItinData = {{ chart_itinerarios|tojson }};
+
+  const ctxTemp = document.getElementById('chartTemporalAbast');
+  if (ctxTemp && chartTemporalData.labels.length > 0) {
+    new Chart(ctxTemp, {
+      type: 'bar',
+      data: {
+        labels: chartTemporalData.labels,
+        datasets: [
+          {
+            label: 'Volume Diesel (Litros)',
+            data: chartTemporalData.litros,
+            backgroundColor: 'rgba(2, 132, 199, 0.72)',
+            borderRadius: 5,
+            yAxisID: 'y'
+          },
+          {
+            label: 'Gasto Total (R$)',
+            data: chartTemporalData.gastos,
+            type: 'line',
+            borderColor: '#10b981',
+            backgroundColor: 'rgba(16, 185, 129, 0.14)',
+            borderWidth: 2.5,
+            tension: 0.3,
+            fill: true,
+            yAxisID: 'y1'
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { position: 'top', labels: { font: { size: 11, weight: 'bold' } } } },
+        scales: {
+          y: { position: 'left', title: { display: true, text: 'Litros (L)', font: { size: 10 } }, grid: { color: '#f1f5f9' } },
+          y1: { position: 'right', title: { display: true, text: 'Gasto (R$)', font: { size: 10 } }, grid: { drawOnChartArea: false } }
+        }
+      }
+    });
+  }
+
+  const ctxItin = document.getElementById('chartItinerarioAbast');
+  if (ctxItin && chartItinData.labels.length > 0) {
+    new Chart(ctxItin, {
+      type: 'bar',
+      data: {
+        labels: chartItinData.labels,
+        datasets: [
+          {
+            label: 'Custo/KM (R$)',
+            data: chartItinData.custo_km,
+            backgroundColor: 'rgba(124, 58, 237, 0.78)',
+            borderRadius: 5,
+            yAxisID: 'y'
+          },
+          {
+            label: 'Média (km/L)',
+            data: chartItinData.media_kml,
+            type: 'line',
+            borderColor: '#f59e0b',
+            backgroundColor: '#f59e0b',
+            borderWidth: 2.5,
+            tension: 0.25,
+            yAxisID: 'y1'
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { position: 'top', labels: { font: { size: 11, weight: 'bold' } } } },
+        scales: {
+          y: { position: 'left', title: { display: true, text: 'R$ / km', font: { size: 10 } }, grid: { color: '#f1f5f9' } },
+          y1: { position: 'right', title: { display: true, text: 'km / L', font: { size: 10 } }, grid: { drawOnChartArea: false } }
+        }
+      }
+    });
+  }
+</script>
+{% endblock %}
