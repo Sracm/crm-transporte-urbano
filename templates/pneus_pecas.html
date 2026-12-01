@@ -1,0 +1,366 @@
+{% extends "base.html" %}
+
+{% block title %}Pneus & Almoxarifado de Peças{% endblock %}
+{% block page_breadcrumb %}Pneus & Peças{% endblock %}
+
+{% block content %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    {% for cat, msg in messages %}
+    <div style="padding: 10px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 8px;
+      {% if cat == 'danger' %}background: #fef2f2; color: #b91c1c; border: 1px solid #fca5a5;
+      {% else %}background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;{% endif %}">
+      <i class="fa-solid fa-circle-check"></i><span>{{ msg }}</span>
+    </div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">2º MAIOR CUSTO DE MANUTENÇÃO & CONTROLE DE ALMOXARIFADO</div>
+    <h1>Gestão de Pneus (Nº de Fogo) & Almoxarifado de Peças</h1>
+    <p>Rastreabilidade por número de fogo, medição de sulco (alerta &le; 3,0mm), vida útil/recapagem, custo/km de pneu e controle de estoque mínimo de peças críticas.</p>
+  </div>
+  <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+    <button class="btn-primary" onclick="document.getElementById('modalNovoPneu').classList.add('is-open')">
+      <i class="fa-solid fa-plus"></i> Novo Pneu
+    </button>
+    <button class="btn-primary" style="background: #0f172a;" onclick="document.getElementById('modalNovaPeca').classList.add('is-open')">
+      <i class="fa-solid fa-boxes-stacked"></i> Nova Peça
+    </button>
+  </div>
+</div>
+
+<div class="metrics">
+  <article class="metric">
+    <div class="metric-top">
+      <span>Pneus Monitorados</span>
+      <span class="metric-icon blue"><i class="fa-solid fa-compact-disc"></i></span>
+    </div>
+    <strong>{{ kpis_pp.total_pneus }} Unidades</strong>
+    <p>Custo Médio: R$ {{ "%.4f"|format(kpis_pp.custo_medio_km_pneu) }}/km</p>
+  </article>
+
+  <article class="metric">
+    <div class="metric-top">
+      <span>Sulco Crítico (&le; 3,0mm)</span>
+      <span class="metric-icon" style="background: #fef2f2; color: #dc2626;"><i class="fa-solid fa-triangle-exclamation"></i></span>
+    </div>
+    <strong style="color: {% if kpis_pp.pneus_criticos > 0 %}#dc2626{% else %}#059669{% endif %};">{{ kpis_pp.pneus_criticos }} Pneus</strong>
+    <p>Retirada imediata para recapagem / troca</p>
+  </article>
+
+  <article class="metric">
+    <div class="metric-top">
+      <span>Peças Abaixo do Mínimo</span>
+      <span class="metric-icon amber"><i class="fa-solid fa-box-open"></i></span>
+    </div>
+    <strong style="color: {% if kpis_pp.pecas_baixas > 0 %}#d97706{% else %}#059669{% endif %};">{{ kpis_pp.pecas_baixas }} / {{ kpis_pp.total_pecas }}</strong>
+    <p>Itens críticos exigindo reposição de compras</p>
+  </article>
+
+  <article class="metric">
+    <div class="metric-top">
+      <span>Valor em Almoxarifado</span>
+      <span class="metric-icon emerald"><i class="fa-solid fa-warehouse"></i></span>
+    </div>
+    <strong>R$ {{ kpis_pp.valor_estoque|moeda }}</strong>
+    <p>Inventário avaliado de peças críticas</p>
+  </article>
+</div>
+
+<!-- ABAS INTERNAS -->
+<div style="display: flex; gap: 8px; margin-bottom: 16px;">
+  <button type="button" id="btnTabPneus" onclick="trocarAbaPP('pneus')"
+    style="padding: 9px 18px; border-radius: 8px; border: 1px solid #cbd5e1; font-weight: 700; font-size: 12.5px; cursor: pointer;">
+    <i class="fa-solid fa-compact-disc"></i> Gestão de Pneus ({{ kpis_pp.total_pneus }})
+  </button>
+  <button type="button" id="btnTabPecas" onclick="trocarAbaPP('pecas')"
+    style="padding: 9px 18px; border-radius: 8px; border: 1px solid #cbd5e1; font-weight: 700; font-size: 12.5px; cursor: pointer;">
+    <i class="fa-solid fa-boxes-stacked"></i> Almoxarifado de Peças Críticas ({{ kpis_pp.total_pecas }})
+  </button>
+</div>
+
+<!-- PAINEL 1: PNEUS -->
+<div class="panel" id="tabPneus">
+  <div class="panel-heading">
+    <div>
+      <h2>Rastreabilidade de Pneus por Nº de Fogo</h2>
+      <p>Controle de sulco, eixo instalado, vidas de recapagem e custo acumulado por quilômetro rodado.</p>
+    </div>
+  </div>
+  <div class="table-scroll">
+    <table class="jobs-table">
+      <thead>
+        <tr>
+          <th>Nº DE FOGO / DOT</th>
+          <th>MARCA & MEDIDA</th>
+          <th>CARRO / EIXO</th>
+          <th>VIDA ATUAL</th>
+          <th>SULCO (MM)</th>
+          <th>KM RODADO</th>
+          <th>CUSTO ACUM. (R$/KM)</th>
+          <th>STATUS</th>
+          <th style="text-align: right;">AÇÃO</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in pneus %}
+        <tr {% if p.critico %}style="background: #fff5f5;"{% endif %}>
+          <td>
+            <strong style="color: #0284c7; font-family: monospace;">{{ p.numero_fogo }}</strong>
+            <div style="font-size: 10.5px; color: #64748b;">DOT {{ p.dot }}</div>
+          </td>
+          <td>
+            <strong>{{ p.marca_modelo }}</strong>
+            <div style="font-size: 11px; color: #64748b;">{{ p.medida }}</div>
+          </td>
+          <td>
+            <strong style="font-family: monospace;"><i class="fa-solid fa-bus"></i> {{ p.prefixo_veiculo }}</strong>
+            <div style="font-size: 11px; color: #475569;">{{ p.posicao_eixo }}</div>
+          </td>
+          <td><span class="status-badge in_progress">{{ p.vida_atual }}</span></td>
+          <td>
+            {% if p.critico %}
+              <span class="status-badge critical" style="font-weight: 800;"><i class="fa-solid fa-triangle-exclamation"></i> {{ "%.1f"|format(p.sulco_mm) }} mm</span>
+            {% elif p.sulco_mm <= 4.5 %}
+              <span class="status-badge open" style="font-weight: 700;">{{ "%.1f"|format(p.sulco_mm) }} mm</span>
+            {% else %}
+              <span class="status-badge closed" style="font-weight: 700;">{{ "%.1f"|format(p.sulco_mm) }} mm</span>
+            {% endif %}
+          </td>
+          <td style="font-family: monospace;">{{ p.km_rodado|intformat }} km</td>
+          <td>
+            <strong>R$ {{ p.custo_acumulado|moeda }}</strong>
+            <div style="font-size: 10.5px; color: #64748b;">R$ {{ "%.4f"|format(p.custo_km) }}/km</div>
+          </td>
+          <td>
+            <span class="status-badge {% if p.status == 'Rodando' %}closed{% elif p.status == 'Troca Urgente' %}critical{% else %}open{% endif %}">{{ p.status }}</span>
+          </td>
+          <td style="text-align: right;">
+            <button type="button" onclick="abrirModalRecapar({{ p.id }}, '{{ p.numero_fogo }}', {{ p.sulco_mm }}, '{{ p.vida_atual }}', '{{ p.status }}')"
+              style="background: #0284c7; color: #fff; border: none; padding: 5px 9px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer;">
+              <i class="fa-solid fa-rotate"></i> Sulco / Recapar
+            </button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- PAINEL 2: PEÇAS -->
+<div class="panel" id="tabPecas" style="display: none;">
+  <div class="panel-heading">
+    <div>
+      <h2>Almoxarifado de Peças Críticas da Oficina</h2>
+      <p>Itens de alto giro com alerta automático de ponto de pedido e baixa rápida para Ordens de Serviço.</p>
+    </div>
+  </div>
+  <div class="table-scroll">
+    <table class="jobs-table">
+      <thead>
+        <tr>
+          <th>CÓDIGO</th>
+          <th>DESCRIÇÃO / CATEGORIA</th>
+          <th>LOCALIZAÇÃO</th>
+          <th>ESTOQUE ATUAL / MÍN.</th>
+          <th>VALOR UNIT.</th>
+          <th>VALOR TOTAL</th>
+          <th>FORNECEDOR</th>
+          <th style="text-align: right;">MOVIMENTAR</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for pc in pecas %}
+        <tr {% if pc.baixo %}style="background: #fffbeb;"{% endif %}>
+          <td><strong style="font-family: monospace; color: #0284c7;">{{ pc.codigo }}</strong></td>
+          <td>
+            <strong>{{ pc.descricao }}</strong>
+            <div style="font-size: 11px; color: #64748b;">{{ pc.categoria }}</div>
+          </td>
+          <td><span style="font-size: 11.5px; color: #475569;">{{ pc.localizacao_prateleira or '--' }}</span></td>
+          <td>
+            {% if pc.baixo %}
+              <span class="status-badge critical" style="font-weight: 800;"><i class="fa-solid fa-arrow-down"></i> {{ pc.quantidade_atual }} {{ pc.unidade }} (Mín: {{ pc.estoque_minimo }})</span>
+            {% else %}
+              <span class="status-badge closed" style="font-weight: 700;">{{ pc.quantidade_atual }} {{ pc.unidade }} (Mín: {{ pc.estoque_minimo }})</span>
+            {% endif %}
+          </td>
+          <td>R$ {{ pc.valor_unitario|moeda }}</td>
+          <td><strong>R$ {{ pc.valor_total|moeda }}</strong></td>
+          <td><span style="font-size: 11.5px; color: #475569;">{{ pc.fornecedor or '--' }}</span></td>
+          <td style="text-align: right; white-space: nowrap;">
+            <form action="/pecas/movimentar/{{ pc.id }}" method="POST" style="display: inline-flex; gap: 4px; align-items: center;">
+              <input type="number" name="quantidade" value="1" min="1" style="width: 48px; padding: 3px 5px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 11.5px;">
+              <button type="submit" name="tipo_mov" value="entrada" title="Entrada Compra" style="background: #10b981; color: #fff; border: none; padding: 5px 8px; border-radius: 5px; font-size: 11px; font-weight: 700; cursor: pointer;">+ Ent.</button>
+              <button type="submit" name="tipo_mov" value="saida" title="Baixa OS Oficina" style="background: #ef4444; color: #fff; border: none; padding: 5px 8px; border-radius: 5px; font-size: 11px; font-weight: 700; cursor: pointer;">- OS</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- MODAL: NOVO PNEU -->
+<div class="modal-backdrop" id="modalNovoPneu">
+  <div class="modal-box" style="max-width: 560px;">
+    <div class="modal-header">
+      <h3><i class="fa-solid fa-compact-disc" style="color: var(--primary);"></i> Cadastrar Pneu por Nº de Fogo</h3>
+      <button style="font-size: 20px; color: #94a3b8; border: none; background: none; cursor: pointer;" onclick="document.getElementById('modalNovoPneu').classList.remove('is-open')">&times;</button>
+    </div>
+    <form action="/pneus/novo" method="POST">
+      <div class="modal-body" style="padding: 18px;">
+        <div style="display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: 10px; margin-bottom: 12px;">
+          <div><label class="form-label">Nº de Fogo *</label><input type="text" name="numero_fogo" class="form-input" placeholder="Ex: FG-8910" required></div>
+          <div><label class="form-label">Marca / Modelo *</label><input type="text" name="marca_modelo" class="form-input" placeholder="Michelin X Multi Z" required></div>
+          <div><label class="form-label">Medida</label><input type="text" name="medida" class="form-input" value="275/80 R22.5"></div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1.2fr 1.2fr; gap: 10px; margin-bottom: 12px;">
+          <div><label class="form-label">Prefixo Carro *</label><input type="text" name="prefixo_veiculo" class="form-input" placeholder="5014" required></div>
+          <div>
+            <label class="form-label">Posição / Eixo</label>
+            <select name="posicao_eixo" class="form-select">
+              <option>Dianteiro Esquerdo</option>
+              <option>Dianteiro Direito</option>
+              <option>Tração Ext. Esquerdo</option>
+              <option>Tração Int. Esquerdo</option>
+              <option>Tração Ext. Direito</option>
+              <option>Tração Int. Direito</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Vida Atual</label>
+            <select name="vida_atual" class="form-select">
+              <option>1ª Vida (Novo)</option>
+              <option>1ª Recapagem</option>
+              <option>2ª Recapagem</option>
+            </select>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px;">
+          <div><label class="form-label">Sulco (mm)*</label><input type="number" step="0.1" name="sulco_mm" class="form-input" value="14.5" required></div>
+          <div><label class="form-label">KM Rodado</label><input type="number" name="km_rodado" class="form-input" value="0"></div>
+          <div><label class="form-label">Custo (R$)</label><input type="number" step="0.01" name="custo_acumulado" class="form-input" value="2680.00"></div>
+          <div><label class="form-label">DOT</label><input type="text" name="dot" class="form-input" value="2226"></div>
+        </div>
+      </div>
+      <div class="modal-footer" style="padding: 12px 18px; display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" class="btn-limpar-filtros" onclick="document.getElementById('modalNovoPneu').classList.remove('is-open')">Cancelar</button>
+        <button type="submit" class="btn-primary">Salvar Pneu</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: INSPEÇÃO / RECAPAGEM DE PNEU -->
+<div class="modal-backdrop" id="modalRecapar">
+  <div class="modal-box" style="max-width: 460px;">
+    <div class="modal-header">
+      <h3><i class="fa-solid fa-rotate" style="color: var(--primary);"></i> Inspeção / Recapagem <span id="recapFogo"></span></h3>
+      <button style="font-size: 20px; color: #94a3b8; border: none; background: none; cursor: pointer;" onclick="document.getElementById('modalRecapar').classList.remove('is-open')">&times;</button>
+    </div>
+    <form id="formRecapar" method="POST">
+      <div class="modal-body" style="padding: 18px;">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
+          <div><label class="form-label">Novo Sulco (mm) *</label><input type="number" step="0.1" name="sulco_mm" id="recapSulco" class="form-input" required></div>
+          <div><label class="form-label">Custo Adicional (R$)</label><input type="number" step="0.01" name="custo_adicional" class="form-input" value="780.00"></div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div>
+            <label class="form-label">Vida Atual</label>
+            <select name="vida_atual" id="recapVida" class="form-select">
+              <option>1ª Vida (Novo)</option>
+              <option>1ª Recapagem</option>
+              <option>2ª Recapagem</option>
+              <option>3ª Recapagem</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Status</label>
+            <select name="status" id="recapStatus" class="form-select">
+              <option>Rodando</option>
+              <option>Atenção Sulco</option>
+              <option>Troca Urgente</option>
+              <option>Em Recapadora</option>
+              <option>Sucata / Baixado</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer" style="padding: 12px 18px; display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" class="btn-limpar-filtros" onclick="document.getElementById('modalRecapar').classList.remove('is-open')">Cancelar</button>
+        <button type="submit" class="btn-primary">Atualizar Pneu</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: NOVA PEÇA -->
+<div class="modal-backdrop" id="modalNovaPeca">
+  <div class="modal-box" style="max-width: 560px;">
+    <div class="modal-header">
+      <h3><i class="fa-solid fa-boxes-stacked" style="color: var(--primary);"></i> Cadastrar Peça no Almoxarifado</h3>
+      <button style="font-size: 20px; color: #94a3b8; border: none; background: none; cursor: pointer;" onclick="document.getElementById('modalNovaPeca').classList.remove('is-open')">&times;</button>
+    </div>
+    <form action="/pecas/novo" method="POST">
+      <div class="modal-body" style="padding: 18px;">
+        <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin-bottom: 12px;">
+          <div><label class="form-label">Código *</label><input type="text" name="codigo" class="form-input" placeholder="PC-FR-099" required></div>
+          <div><label class="form-label">Descrição *</label><input type="text" name="descricao" class="form-input" placeholder="Lona de Freio Traseira OF-1721" required></div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1.2fr 0.7fr 0.8fr 0.8fr; gap: 8px; margin-bottom: 12px;">
+          <div>
+            <label class="form-label">Categoria</label>
+            <select name="categoria" class="form-select">
+              <option>Freios & Segurança</option>
+              <option>Motor & Injeção</option>
+              <option>Elétrica & Ar</option>
+              <option>Suspensão</option>
+              <option>Lubrificantes</option>
+              <option>Ar-Condicionado</option>
+            </select>
+          </div>
+          <div><label class="form-label">Unid.</label><input type="text" name="unidade" class="form-input" value="UN"></div>
+          <div><label class="form-label">Qtd. Atual</label><input type="number" name="quantidade_atual" class="form-input" value="10"></div>
+          <div><label class="form-label">Mínimo</label><input type="number" name="estoque_minimo" class="form-input" value="5"></div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1.2fr 1.2fr; gap: 10px;">
+          <div><label class="form-label">Valor Unit. (R$)</label><input type="number" step="0.01" name="valor_unitario" class="form-input" value="180.00"></div>
+          <div><label class="form-label">Fornecedor</label><input type="text" name="fornecedor" class="form-input" placeholder="Distribuidora"></div>
+          <div><label class="form-label">Prateleira</label><input type="text" name="localizacao_prateleira" class="form-input" placeholder="Corredor A - 03"></div>
+        </div>
+      </div>
+      <div class="modal-footer" style="padding: 12px 18px; display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" class="btn-limpar-filtros" onclick="document.getElementById('modalNovaPeca').classList.remove('is-open')">Cancelar</button>
+        <button type="submit" class="btn-primary">Salvar Peça</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function trocarAbaPP(aba) {
+    const isPneus = (aba === 'pneus');
+    document.getElementById('tabPneus').style.display = isPneus ? 'block' : 'none';
+    document.getElementById('tabPecas').style.display = isPneus ? 'none' : 'block';
+    document.getElementById('btnTabPneus').style.background = isPneus ? '#0284c7' : '#fff';
+    document.getElementById('btnTabPneus').style.color = isPneus ? '#fff' : '#334155';
+    document.getElementById('btnTabPecas').style.background = !isPneus ? '#0284c7' : '#fff';
+    document.getElementById('btnTabPecas').style.color = !isPneus ? '#fff' : '#334155';
+  }
+  function abrirModalRecapar(id, fogo, sulco, vida, st) {
+    document.getElementById('formRecapar').action = '/pneus/recapar/' + id;
+    document.getElementById('recapFogo').textContent = fogo;
+    document.getElementById('recapSulco').value = sulco;
+    document.getElementById('recapVida').value = vida;
+    document.getElementById('recapStatus').value = st;
+    document.getElementById('modalRecapar').classList.add('is-open');
+  }
+  trocarAbaPP('{{ aba_ativa }}');
+</script>
+{% endblock %}

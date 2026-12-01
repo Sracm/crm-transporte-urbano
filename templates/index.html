@@ -279,7 +279,7 @@
 <!-- LIVE ALERT BANNER (ESTILO CENTRAL OFICIAL) -->
 <div class="demo-banner">
   <span class="demo-label"><span></span> AO VIVO</span>
-  <p>Operação CCO contínua com 142 ônibus em linha, pontualidade geral de 98.4% e auditoria ativa.</p>
+  <p>Operação CCO contínua com {{ resumo_exec.frota_em_linha if resumo_exec else 142 }} ônibus em linha ({{ resumo_exec.disponibilidade_pct if resumo_exec else 96.0 }}% disponibilidade), ICV {{ resumo_exec.icv_pct if resumo_exec else 99.1 }}% e auditoria ativa.</p>
   <button onclick="window.location.reload()">
     <i class="fa-solid fa-arrows-rotate"></i> Atualizar dados
   </button>
@@ -293,8 +293,8 @@
       <span>Frota em Operação</span>
       <span class="metric-icon emerald"><i class="fa-solid fa-bus"></i></span>
     </div>
-    <strong>142 / 150</strong>
-    <p>94.6% da frota programada em rota ativa</p>
+    <strong>{{ resumo_exec.frota_em_linha if resumo_exec else 142 }} / 150</strong>
+    <p>{{ resumo_exec.disponibilidade_pct if resumo_exec else 96.0 }}% disponível · {{ resumo_exec.carros_oficina if resumo_exec else 6 }} na oficina</p>
   </article>
 
   <!-- ORDENS DE SERVIÇO ABERTAS -->
@@ -307,25 +307,64 @@
     <p>{{ chamados_criticos|default(2) }} críticas na oficina preventiva/corretiva</p>
   </article>
 
-  <!-- VALOR CORRESPONDENTE (HORAS EXTRAS / FOLHA) -->
+  <!-- BILHETAGEM & RECEITA 7 DIAS -->
   <article class="metric">
     <div class="metric-top">
-      <span>Valor correspondente</span>
-      <span class="metric-icon violet"><i class="fa-solid fa-wallet"></i></span>
+      <span>Bilhetagem (7 dias)</span>
+      <span class="metric-icon violet"><i class="fa-solid fa-ticket"></i></span>
     </div>
-    <strong>R$ {{ total_horas_extras|moeda }}</strong>
-    <p>Nas provisões refletidas no Contas a Pagar</p>
+    <strong>R$ {{ (resumo_exec.receita_bilhetagem_7d if resumo_exec else 0)|moeda }}</strong>
+    <p>IPK Médio {{ "%.2f"|format(resumo_exec.ipk_medio if resumo_exec else 2.42) }} · HE Folha: R$ {{ total_horas_extras|moeda }}</p>
   </article>
 
-  <!-- EXCEÇÕES E ALERTAS -->
+  <!-- ALERTAS CRÍTICOS DE OPERAÇÃO & COMPLIANCE -->
   <article class="metric">
     <div class="metric-top">
-      <span>Exceções</span>
+      <span>Alertas Operacionais</span>
       <span class="metric-icon amber"><i class="fa-solid fa-circle-exclamation"></i></span>
     </div>
-    <strong>2</strong>
-    <p>Veículos reservas acionados para reforço</p>
+    <strong>{{ resumo_exec.total_alertas_criticos if resumo_exec else 0 }}</strong>
+    <p>{{ resumo_exec.docs_vencidos if resumo_exec else 0 }} docs vencidos · {{ resumo_exec.alertas_interjornada if resumo_exec else 0 }} Lei 13.103 · {{ resumo_exec.pneus_criticos if resumo_exec else 0 }} pneus</p>
   </article>
+</div>
+
+<!-- PAINEL EXECUTIVO RÁPIDO - MÓDULOS DE TRANSPORTE URBANO -->
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:22px;">
+  <a href="{{ url_for('bilhetagem_view') }}" style="text-decoration:none; background:#fff; border:1px solid #e2e8f0; border-left:4px solid #0284c7; border-radius:12px; padding:14px 16px; display:flex; align-items:center; justify-content:space-between; transition:transform .15s;">
+    <div>
+      <div style="font-size:11px; font-weight:800; color:#64748b; text-transform:uppercase;">Bilhetagem & IPK</div>
+      <div style="font-size:18px; font-weight:800; color:#0f172a; margin-top:2px;">IPK {{ "%.2f"|format(resumo_exec.ipk_medio if resumo_exec else 2.42) }}</div>
+      <div style="font-size:11px; color:#0284c7; font-weight:600; margin-top:2px;">Receita × Custo Diesel &rarr;</div>
+    </div>
+    <i class="fa-solid fa-ticket" style="font-size:22px; color:#0284c7; opacity:.85;"></i>
+  </a>
+
+  <a href="{{ url_for('escala_view') }}" style="text-decoration:none; background:#fff; border:1px solid #e2e8f0; border-left:4px solid #7c3aed; border-radius:12px; padding:14px 16px; display:flex; align-items:center; justify-content:space-between; transition:transform .15s;">
+    <div>
+      <div style="font-size:11px; font-weight:800; color:#64748b; text-transform:uppercase;">Escala & ICV (Lei 13.103)</div>
+      <div style="font-size:18px; font-weight:800; color:#0f172a; margin-top:2px;">{{ resumo_exec.icv_pct if resumo_exec else 99.1 }}% ICV</div>
+      <div style="font-size:11px; color:#7c3aed; font-weight:600; margin-top:2px;">{{ resumo_exec.alertas_interjornada if resumo_exec else 0 }} alertas interjornada &rarr;</div>
+    </div>
+    <i class="fa-solid fa-calendar-check" style="font-size:22px; color:#7c3aed; opacity:.85;"></i>
+  </a>
+
+  <a href="{{ url_for('pneus_pecas_view') }}" style="text-decoration:none; background:#fff; border:1px solid #e2e8f0; border-left:4px solid #f59e0b; border-radius:12px; padding:14px 16px; display:flex; align-items:center; justify-content:space-between; transition:transform .15s;">
+    <div>
+      <div style="font-size:11px; font-weight:800; color:#64748b; text-transform:uppercase;">Pneus & Almoxarifado</div>
+      <div style="font-size:18px; font-weight:800; color:#0f172a; margin-top:2px;">{{ resumo_exec.pneus_criticos if resumo_exec else 0 }} Pneus · {{ resumo_exec.pecas_baixas if resumo_exec else 0 }} Peças</div>
+      <div style="font-size:11px; color:#d97706; font-weight:600; margin-top:2px;">Sulco &le; 3mm / Estoque Mín. &rarr;</div>
+    </div>
+    <i class="fa-solid fa-compact-disc" style="font-size:22px; color:#f59e0b; opacity:.85;"></i>
+  </a>
+
+  <a href="{{ url_for('compliance_view') }}" style="text-decoration:none; background:#fff; border:1px solid #e2e8f0; border-left:4px solid #ef4444; border-radius:12px; padding:14px 16px; display:flex; align-items:center; justify-content:space-between; transition:transform .15s;">
+    <div>
+      <div style="font-size:11px; font-weight:800; color:#64748b; text-transform:uppercase;">Compliance & Multas</div>
+      <div style="font-size:18px; font-weight:800; color:#0f172a; margin-top:2px;">{{ resumo_exec.docs_vencidos if resumo_exec else 0 }} Venc. · {{ resumo_exec.multas_abertas if resumo_exec else 0 }} AITs</div>
+      <div style="font-size:11px; color:#dc2626; font-weight:600; margin-top:2px;">CNH, Toxicológico & Autos &rarr;</div>
+    </div>
+    <i class="fa-solid fa-scale-balanced" style="font-size:22px; color:#ef4444; opacity:.85;"></i>
+  </a>
 </div>
 
 <!-- SEÇÃO: SUAS ROTINAS -->

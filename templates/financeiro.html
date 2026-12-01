@@ -4,30 +4,47 @@
 {% block page_breadcrumb %}Financeiro Integrado{% endblock %}
 
 {% block content %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    {% for cat, msg in messages %}
+    <div style="padding: 10px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 8px;
+      {% if cat == 'danger' %}background: #fef2f2; color: #b91c1c; border: 1px solid #fca5a5;
+      {% else %}background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;{% endif %}">
+      <i class="fa-solid fa-circle-check"></i><span>{{ msg }}</span>
+    </div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
 <!-- HEADING DA PÁGINA -->
 <div class="page-heading">
   <div>
-    <div class="eyebrow">CONTROLADORIA & FLUXO DE CAIXA</div>
+    <div class="eyebrow">CONTROLADORIA & FLUXO DE CAIXA INTEGRADO</div>
     <h1>Financeiro Integrado (Contas a Pagar & Receber)</h1>
-    <p>Visão consolidada alimentada em tempo real pelas áreas operacionais (RH, Manutenção, Garagem e Bilhetagem).</p>
+    <p>Visão consolidada alimentada em tempo real pelo banco de dados (RH Ponto, Manutenção, Abastecimento Diesel e Bilhetagem).</p>
+  </div>
+  <div>
+    <button class="btn-primary" onclick="document.getElementById('modalNovoFin').classList.add('is-open')">
+      <i class="fa-solid fa-plus"></i> Novo Lançamento Financeiro
+    </button>
   </div>
 </div>
 
 <!-- LIVE BANNER -->
 <div class="demo-banner">
-  <span class="demo-label"><span></span> CONCILIADO</span>
-  <p>Todas as despesas geradas na operação (diesel, peças de ônibus, horas extras) e receitas de tarifa convergem em tempo real para a Tesouraria.</p>
+  <span class="demo-label"><span></span> CONCILIADO AO VIVO</span>
+  <p>Todas as provisões de RH (ajustes de ponto), oficinas, compras de diesel e receitas de bilhetagem convergem em tempo real para a Tesouraria.</p>
 </div>
 
-<!-- 4 KPI CARDS -->
+<!-- 4 KPI CARDS DINÂMICOS DO BANCO -->
 <div class="metrics">
   <article class="metric">
     <div class="metric-top">
       <span>Total a Pagar (Despesas)</span>
       <span class="metric-icon" style="background: #fef2f2; color: #dc2626;"><i class="fa-solid fa-arrow-trend-down"></i></span>
     </div>
-    <strong style="color: #dc2626;">R$ 149.230,00</strong>
-    <p>Provisões de Diesel, Peças e Horas Extras</p>
+    <strong style="color: #dc2626;">R$ {{ kpis.total_pagar|moeda }}</strong>
+    <p>Diesel, Peças, Folha & Ajustes RH</p>
   </article>
 
   <article class="metric">
@@ -35,7 +52,7 @@
       <span>Total a Receber (Receitas)</span>
       <span class="metric-icon emerald"><i class="fa-solid fa-arrow-trend-up"></i></span>
     </div>
-    <strong style="color: #16a34a;">R$ 634.300,00</strong>
+    <strong style="color: #16a34a;">R$ {{ kpis.total_receber|moeda }}</strong>
     <p>Bilhetagem Eletrônica e Subsídio Municipal</p>
   </article>
 
@@ -44,17 +61,19 @@
       <span>Saldo Operacional</span>
       <span class="metric-icon blue"><i class="fa-solid fa-scale-balanced"></i></span>
     </div>
-    <strong style="color: #0284c7;">+ R$ 485.070,00</strong>
-    <p>Superávit operacional apurado no período</p>
+    <strong style="color: {% if kpis.saldo >= 0 %}#0284c7{% else %}#dc2626{% endif %};">
+      {% if kpis.saldo >= 0 %}+ {% endif %}R$ {{ kpis.saldo|moeda }}
+    </strong>
+    <p>Diesel 30d: R$ {{ kpis.diesel_mes|moeda }} · Bilhetagem 7d: R$ {{ kpis.bilhetagem_7d|moeda }}</p>
   </article>
 
   <article class="metric">
     <div class="metric-top">
-      <span>Títulos Ativos</span>
+      <span>Títulos Pendentes</span>
       <span class="metric-icon violet"><i class="fa-solid fa-file-invoice-dollar"></i></span>
     </div>
-    <strong>{{ lancamentos|length }} Contratos</strong>
-    <p>100% integrados às áreas de origem</p>
+    <strong>{{ kpis.pendentes }} / {{ lancamentos|length }}</strong>
+    <p>Aguardando aprovação ou baixa financeira</p>
   </article>
 </div>
 
@@ -64,28 +83,23 @@
   <span>Demonstrativo analítico por departamento gerador</span>
 </div>
 
-<div class="routine-grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));">
+<div class="routine-grid" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));">
   {% for t in totais %}
   <div class="routine-card">
     <div class="routine-card-top">
       <span class="type-icon {% if t.tipo == 'Pagar' %}amber{% else %}emerald{% endif %}">
-        {% if t.tipo == 'Pagar' %}
-          <i class="fa-solid fa-receipt"></i>
-        {% else %}
-          <i class="fa-solid fa-money-bill-trend-up"></i>
-        {% endif %}
+        <i class="fa-solid {% if t.tipo == 'Pagar' %}fa-receipt{% else %}fa-money-bill-trend-up{% endif %}"></i>
       </span>
       <span class="status-badge {% if t.tipo == 'Pagar' %}critical{% else %}closed{% endif %}" style="font-weight: 700;">
         {{ t.tipo }}
       </span>
     </div>
     <h3>{{ t.origem_area }}</h3>
-    <strong style="font-size: 22px; color: #0f172a; margin-top: 8px; display: block;">
+    <strong style="font-size: 21px; color: #0f172a; margin-top: 8px; display: block;">
       R$ {{ t.total|moeda }}
     </strong>
-    <p>Lançamento originado e auditado automaticamente pelo setor responsável.</p>
-    <div class="routine-card-footer">
-      <span style="font-size: 11.5px; color: #64748b;"><i class="fa-solid fa-check"></i> Sincronizado</span>
+    <div class="routine-card-footer" style="margin-top: 10px;">
+      <span style="font-size: 11.5px; color: #64748b;"><i class="fa-solid fa-database"></i> Banco Integrado</span>
       <span style="font-size: 11.5px; color: var(--primary); font-weight: 600;">Auditado</span>
     </div>
   </div>
@@ -97,9 +111,9 @@
   <div class="panel-heading">
     <div>
       <h2>Extrato de Títulos e Lançamentos Integrados</h2>
-      <p>Contas a pagar e receber auditadas com aprovação e vencimento.</p>
+      <p>Contas a pagar e receber sincronizadas com RH, Oficina, Abastecimento e Bilhetagem.</p>
     </div>
-    <div class="search-field" style="max-width: 250px;">
+    <div class="search-field" style="max-width: 260px;">
       <i class="fa-solid fa-magnifying-glass"></i>
       <input type="text" id="buscaFinanceiro" placeholder="Buscar documento ou setor..." onkeyup="filtrarFinanceiro()">
     </div>
@@ -114,51 +128,43 @@
           <th>TIPO</th>
           <th>DESCRIÇÃO DO LANÇAMENTO</th>
           <th>VALOR</th>
-          <th>LANÇAMENTO</th>
           <th>VENCIMENTO</th>
           <th>STATUS</th>
-          <th>APROVADOR</th>
+          <th>RESPONSÁVEL</th>
+          <th style="text-align: right;">AÇÃO</th>
         </tr>
       </thead>
       <tbody>
         {% for l in lancamentos %}
         <tr>
           <td>
-            <strong style="font-family: monospace; font-size: 12.5px; color: #0284c7;">{{ l.documento_ref }}</strong>
+            <strong style="font-family: monospace; font-size: 12px; color: #0284c7;">{{ l.referencia_documento or ('FIN-' ~ l.id) }}</strong>
           </td>
           <td>
             <span style="font-weight: 600; font-size: 12px; color: #334155;">{{ l.origem_area }}</span>
           </td>
           <td>
             {% if l.tipo == 'Pagar' %}
-              <span class="status-badge critical" style="font-weight: 700;">
-                <i class="fa-solid fa-arrow-down"></i> A Pagar
-              </span>
+              <span class="status-badge critical" style="font-weight: 700;"><i class="fa-solid fa-arrow-down"></i> A Pagar</span>
             {% else %}
-              <span class="status-badge closed" style="font-weight: 700;">
-                <i class="fa-solid fa-arrow-up"></i> A Receber
-              </span>
+              <span class="status-badge closed" style="font-weight: 700;"><i class="fa-solid fa-arrow-up"></i> A Receber</span>
             {% endif %}
           </td>
           <td>
-            <span style="font-size: 12.5px; color: #1e293b; max-width: 280px; display: block; white-space: normal;">
-              {{ l.descricao }}
-            </span>
+            <span style="font-size: 12px; color: #1e293b; max-width: 260px; display: block; white-space: normal;">{{ l.descricao }}</span>
           </td>
           <td>
-            <strong style="font-size: 13.5px; {% if l.tipo == 'Pagar' %}color: #dc2626;{% else %}color: #16a34a;{% endif %}">
+            <strong style="font-size: 13px; {% if l.tipo == 'Pagar' %}color: #dc2626;{% else %}color: #16a34a;{% endif %}">
               R$ {{ l.valor|moeda }}
             </strong>
           </td>
           <td>
-            <span style="font-size: 11.5px; color: #64748b;">{{ l.data_lancamento }}</span>
-          </td>
-          <td>
             <strong style="font-size: 12px; color: #0f172a;">{{ l.data_vencimento }}</strong>
+            <div style="font-size: 10px; color: #94a3b8;">Lanç: {{ l.data_lancamento }}</div>
           </td>
           <td>
-            {% if l.status == 'Aprovado' %}
-              <span class="status-badge closed"><i class="fa-solid fa-check"></i> Aprovado</span>
+            {% if l.status in ('Aprovado', 'Recebido', 'Pago / Quitado') %}
+              <span class="status-badge closed"><i class="fa-solid fa-check"></i> {{ l.status }}</span>
             {% elif l.status == 'Pendente' %}
               <span class="status-badge open"><i class="fa-solid fa-clock"></i> Pendente</span>
             {% else %}
@@ -166,12 +172,82 @@
             {% endif %}
           </td>
           <td>
-            <span style="font-size: 11.5px; color: #475569; font-weight: 500;">{{ l.aprovador_nome }}</span>
+            <span style="font-size: 11.5px; color: #475569; font-weight: 600;">{{ l.responsavel_aprovacao or 'Diretoria' }}</span>
+          </td>
+          <td style="text-align: right; white-space: nowrap;">
+            {% if l.status == 'Pendente' and pode_aprovar %}
+              <form action="/financeiro/status/{{ l.id }}" method="POST" style="display: inline;">
+                <input type="hidden" name="novo_status" value="{{ 'Pago / Quitado' if l.tipo == 'Pagar' else 'Recebido' }}">
+                <button type="submit" style="background: #10b981; color: #fff; border: none; padding: 5px 9px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer;">
+                  <i class="fa-solid fa-check"></i> {{ 'Quitar' if l.tipo == 'Pagar' else 'Receber' }}
+                </button>
+              </form>
+            {% elif l.status == 'Pendente' %}
+              <span style="font-size: 10.5px; color: #94a3b8;"><i class="fa-solid fa-lock"></i> Diretoria</span>
+            {% else %}
+              <span style="font-size: 11px; color: #059669; font-weight: 700;"><i class="fa-solid fa-circle-check"></i> Ok</span>
+            {% endif %}
           </td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
+  </div>
+</div>
+
+<!-- MODAL: NOVO LANÇAMENTO FINANCEIRO -->
+<div class="modal-backdrop" id="modalNovoFin">
+  <div class="modal-box" style="max-width: 540px;">
+    <div class="modal-header">
+      <h3><i class="fa-solid fa-wallet" style="color: var(--primary);"></i> Novo Lançamento Financeiro</h3>
+      <button style="font-size: 20px; color: #94a3b8; border: none; background: none; cursor: pointer;" onclick="document.getElementById('modalNovoFin').classList.remove('is-open')">&times;</button>
+    </div>
+    <form action="/financeiro/novo" method="POST">
+      <div class="modal-body" style="padding: 18px;">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+          <div>
+            <label class="form-label">Tipo *</label>
+            <select name="tipo" class="form-select" required>
+              <option value="Pagar">Conta a Pagar (Despesa)</option>
+              <option value="Receber">Conta a Receber (Receita)</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Origem Operacional *</label>
+            <select name="origem_area" class="form-select" required>
+              <option value="Garagem_Diesel">Garagem / Diesel S10</option>
+              <option value="Manutenção_Peças">Manutenção / Peças & Pneus</option>
+              <option value="RH_Folha">RH / Folha & Horas Extras</option>
+              <option value="Receita_Bilhetagem">Receita Bilhetagem Eletrônica</option>
+              <option value="Receita_Subsidio">Subsídio Municipal Concessão</option>
+              <option value="Juridico_Sinistros">Jurídico / Sinistros & Multas</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-bottom: 12px;">
+          <label class="form-label">Descrição do Título *</label>
+          <input type="text" name="descricao" class="form-control form-input" required placeholder="Ex: NF-e Compra 15.000L Diesel S10 Distribuidora">
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
+          <div>
+            <label class="form-label">Nº Documento / NF *</label>
+            <input type="text" name="referencia_documento" class="form-input" required placeholder="Ex: NF-88412">
+          </div>
+          <div>
+            <label class="form-label">Valor (R$) *</label>
+            <input type="number" step="0.01" name="valor" class="form-input" required placeholder="0.00">
+          </div>
+          <div>
+            <label class="form-label">Vencimento *</label>
+            <input type="date" name="data_vencimento" class="form-input" value="2026-12-10" required>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer" style="padding: 12px 18px; display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" class="btn-limpar-filtros" onclick="document.getElementById('modalNovoFin').classList.remove('is-open')">Cancelar</button>
+        <button type="submit" class="btn-primary">Salvar Título</button>
+      </div>
+    </form>
   </div>
 </div>
 

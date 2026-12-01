@@ -26,11 +26,11 @@
   </a>
 </div>
 
-<!-- 4 KPI CARDS -->
+<!-- 4 KPI CARDS DINÂMICOS -->
 <div class="metrics">
   <article class="metric">
     <div class="metric-top">
-      <span>Movimentações Hoje</span>
+      <span>Movimentações Registradas</span>
       <span class="metric-icon blue"><i class="fa-solid fa-right-left"></i></span>
     </div>
     <strong>{{ movimentacoes|length }}</strong>
@@ -42,7 +42,7 @@
       <span>Veículos em Linha</span>
       <span class="metric-icon emerald"><i class="fa-solid fa-bus"></i></span>
     </div>
-    <strong>142 Ônibus</strong>
+    <strong>{{ kpis_portaria.em_linha }} / 150</strong>
     <p>Liberados e cumprindo escala regular</p>
   </article>
 
@@ -51,8 +51,8 @@
       <span>Nível Médio Diesel</span>
       <span class="metric-icon violet"><i class="fa-solid fa-gas-pump"></i></span>
     </div>
-    <strong>82% Tanque</strong>
-    <p>Abastecimento regular no retorno à garagem</p>
+    <strong>{{ kpis_portaria.nivel_medio }}% Tanque</strong>
+    <p>Média de combustível nas conferências de guarita</p>
   </article>
 
   <article class="metric">
@@ -60,8 +60,8 @@
       <span>Avarias / Retidos</span>
       <span class="metric-icon amber"><i class="fa-solid fa-triangle-exclamation"></i></span>
     </div>
-    <strong>2 Ônibus</strong>
-    <p>Retidos para reparo imediato na oficina</p>
+    <strong>{{ kpis_portaria.retidos }} Ônibus</strong>
+    <p>Apontamentos com avaria ou retidos para oficina</p>
   </article>
 </div>
 
@@ -101,7 +101,7 @@
             <strong style="color: #0f172a; font-size: 12.5px;">{{ m.data_hora[:16] }}</strong>
           </td>
           <td>
-            {% if m.tipo == 'Saída Garagem' %}
+            {% if m.tipo_movimento == 'Saída Garagem' %}
               <span class="status-badge in_progress" style="font-weight: 700;">
                 <i class="fa-solid fa-arrow-up-right-from-square"></i> Saída
               </span>
@@ -113,7 +113,7 @@
           </td>
           <td>
             <strong style="font-size: 13.5px; color: #0284c7; font-family: monospace;">
-              <i class="fa-solid fa-bus" style="font-size: 11px;"></i> {{ m.veiculo_prefixo }}
+              <i class="fa-solid fa-bus" style="font-size: 11px;"></i> {{ m.prefixo_veiculo }}
             </strong>
           </td>
           <td>
@@ -127,11 +127,11 @@
           </td>
           <td>
             <span class="status-badge" style="background: #f1f5f9; color: #334155; font-weight: 600;">
-              <i class="fa-solid fa-gas-pump" style="color: var(--primary);"></i> {{ m.nivel_combustivel }}%
+              <i class="fa-solid fa-gas-pump" style="color: var(--primary);"></i> {{ m.nivel_combustivel }}{% if '%' not in (m.nivel_combustivel|string) %}%{% endif %}
             </span>
           </td>
           <td>
-            {% if m.avaria_apontada and m.avaria_apontada != 'Sem avarias' %}
+            {% if m.avaria_apontada and m.avaria_apontada not in ('Sem avarias', 'Sem avarias visuais') %}
               <span class="status-badge open" style="color: #b45309; font-weight: 600;">
                 <i class="fa-solid fa-triangle-exclamation"></i> {{ m.avaria_apontada }}
               </span>
@@ -170,14 +170,14 @@
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
           <div class="form-group">
             <label class="form-label">Tipo de Movimento</label>
-            <select name="tipo" class="form-select" required>
+            <select name="tipo_movimento" class="form-select" required>
               <option value="Saída Garagem">Saída Garagem (Para Linha)</option>
               <option value="Entrada Garagem">Entrada Garagem (Retorno)</option>
             </select>
           </div>
           <div class="form-group">
             <label class="form-label">Prefixo do Ônibus</label>
-            <input type="text" name="veiculo_prefixo" class="form-input" placeholder="Ex: 5045" required>
+            <input type="text" name="prefixo_veiculo" class="form-input" placeholder="Ex: 5045" required>
           </div>
         </div>
 
@@ -211,7 +211,14 @@
 
         <div class="form-group">
           <label class="form-label">Checklist de Avarias (Opcional)</label>
-          <input type="text" name="avaria_apontada" class="form-input" placeholder="Ex: Sem avarias ou Lanterna quebrada">
+          <input type="text" name="avaria_apontada" class="form-input" placeholder="Ex: Sem avarias visuais ou Lanterna quebrada">
+        </div>
+
+        <div class="form-group" style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 8px 12px;">
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 700; color: #92400e;">
+            <input type="checkbox" name="abrir_os_automatica" checked>
+            <span>Abrir Ordem de Serviço automática na Oficina se houver avaria apontada</span>
+          </label>
         </div>
 
         <div class="form-group">

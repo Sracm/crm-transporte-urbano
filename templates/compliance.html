@@ -1,0 +1,371 @@
+{% extends "base.html" %}
+
+{% block title %}Compliance Legal & Multas{% endblock %}
+{% block page_breadcrumb %}Compliance & Multas{% endblock %}
+
+{% block content %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    {% for cat, msg in messages %}
+    <div style="padding: 10px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 8px;
+      {% if cat == 'danger' %}background: #fef2f2; color: #b91c1c; border: 1px solid #fca5a5;
+      {% else %}background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;{% endif %}">
+      <i class="fa-solid fa-circle-check"></i><span>{{ msg }}</span>
+    </div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">CONFORMIDADE REGULATÓRIA, CONCESSÃO MUNICIPAL & TRÂNSITO</div>
+    <h1>Compliance Legal (Semáforo de Vencimentos) & Multas / AITs</h1>
+    <p>Monitoramento de CNH D/E, Exame Toxicológico, Curso Res. 789, Cronotacógrafo INMETRO, Vistoria da Prefeitura, Elevador PCD e controle de Autos de Infração com indicação de condutor.</p>
+  </div>
+  <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+    <button class="btn-primary" onclick="document.getElementById('modalNovoDoc').classList.add('is-open')">
+      <i class="fa-solid fa-file-shield"></i> Novo Documento
+    </button>
+    <button class="btn-primary" style="background: #dc2626;" onclick="document.getElementById('modalNovaMulta').classList.add('is-open')">
+      <i class="fa-solid fa-gavel"></i> Registrar Multa / AIT
+    </button>
+  </div>
+</div>
+
+{% if kpis_comp.vencidos > 0 or kpis_comp.aguardando_ind > 0 %}
+<div style="background: #fef2f2; border: 1px solid #fca5a5; border-left: 5px solid #dc2626; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; color: #991b1b; font-size: 13px;">
+  <strong><i class="fa-solid fa-shield-virus"></i> ALERTA DE RISCO LEGAL &amp; CONCESSÃO:</strong>
+  Existem <strong>{{ kpis_comp.vencidos }} documento(s) vencido(s)</strong> (bloqueio preventivo obrigatório) e <strong>{{ kpis_comp.aguardando_ind }} multa(s) aguardando indicação de condutor</strong> antes do vencimento do prazo legal (evita multa NIC em dobro).
+</div>
+{% endif %}
+
+<div class="metrics">
+  <article class="metric">
+    <div class="metric-top">
+      <span>Documentos Vencidos</span>
+      <span class="metric-icon" style="background: #fef2f2; color: #dc2626;"><i class="fa-solid fa-circle-xmark"></i></span>
+    </div>
+    <strong style="color: {% if kpis_comp.vencidos > 0 %}#dc2626{% else %}#059669{% endif %};">{{ kpis_comp.vencidos }}</strong>
+    <p>{{ kpis_comp.vence_30d }} vencem em &le; 30 dias &middot; {{ kpis_comp.regulares }} regulares</p>
+  </article>
+
+  <article class="metric">
+    <div class="metric-top">
+      <span>AITs Aguardando Indicação</span>
+      <span class="metric-icon amber"><i class="fa-solid fa-user-tag"></i></span>
+    </div>
+    <strong style="color: {% if kpis_comp.aguardando_ind > 0 %}#d97706{% else %}#059669{% endif %};">{{ kpis_comp.aguardando_ind }} Autos</strong>
+    <p>De {{ kpis_comp.total_multas }} registros totais</p>
+  </article>
+
+  <article class="metric">
+    <div class="metric-top">
+      <span>Multas em Aberto / Recurso</span>
+      <span class="metric-icon violet"><i class="fa-solid fa-scale-balanced"></i></span>
+    </div>
+    <strong style="color: #dc2626;">R$ {{ kpis_comp.total_multas_rs|moeda }}</strong>
+    <p>Impacto financeiro DETRAN / Prefeitura</p>
+  </article>
+
+  <article class="metric">
+    <div class="metric-top">
+      <span>Pontuação CNH em Apuração</span>
+      <span class="metric-icon blue"><i class="fa-solid fa-id-card"></i></span>
+    </div>
+    <strong>{{ kpis_comp.total_pontos }} pts</strong>
+    <p>Rastreamento de pontos de condutores</p>
+  </article>
+</div>
+
+<!-- ABAS INTERNAS -->
+<div style="display: flex; gap: 8px; margin-bottom: 16px;">
+  <button type="button" id="btnTabDocs" onclick="trocarAbaComp('documentos')"
+    style="padding: 9px 18px; border-radius: 8px; border: 1px solid #cbd5e1; font-weight: 700; font-size: 12.5px; cursor: pointer;">
+    <i class="fa-solid fa-file-shield"></i> Semáforo de Vencimentos ({{ kpis_comp.total_docs }})
+  </button>
+  <button type="button" id="btnTabMultas" onclick="trocarAbaComp('multas')"
+    style="padding: 9px 18px; border-radius: 8px; border: 1px solid #cbd5e1; font-weight: 700; font-size: 12.5px; cursor: pointer;">
+    <i class="fa-solid fa-gavel"></i> Multas de Trânsito &amp; Autos da Prefeitura ({{ kpis_comp.total_multas }})
+  </button>
+</div>
+
+<!-- ABA 1: DOCUMENTOS -->
+<div class="panel" id="tabDocs">
+  <div class="panel-heading">
+    <div>
+      <h2>Semáforo Legal — Motoristas &amp; Veículos</h2>
+      <p>Cálculo automático de dias restantes até o vencimento com alerta vermelho (vencido) e âmbar (&le; 30 dias).</p>
+    </div>
+  </div>
+  <div class="table-scroll">
+    <table class="jobs-table">
+      <thead>
+        <tr>
+          <th>TIPO</th>
+          <th>MOTORISTA / VEÍCULO</th>
+          <th>DOCUMENTO / LICENÇA</th>
+          <th>Nº / ÓRGÃO</th>
+          <th>VENCIMENTO</th>
+          <th>SEMÁFORO</th>
+          <th>OBSERVAÇÕES / AÇÃO</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in docs %}
+        <tr {% if d.semaforo == 'Vencido' %}style="background: #fff5f5;"{% elif d.semaforo == 'Vence <= 30d' %}style="background: #fffbeb;"{% endif %}>
+          <td>
+            <span class="status-badge {% if d.tipo_entidade == 'Motorista' %}in_progress{% else %}open{% endif %}">
+              <i class="fa-solid {% if d.tipo_entidade == 'Motorista' %}fa-user{% else %}fa-bus{% endif %}"></i> {{ d.tipo_entidade }}
+            </span>
+          </td>
+          <td>
+            <strong>{{ d.entidade_nome }}</strong>
+            <div style="font-size: 11px; color: #64748b; font-family: monospace;">{{ d.identificador }}</div>
+          </td>
+          <td><strong>{{ d.tipo_documento }}</strong></td>
+          <td>
+            <span style="font-family: monospace; font-size: 11.5px;">{{ d.numero_doc }}</span>
+            <div style="font-size: 10.5px; color: #64748b;">{{ d.orgao_emissor }}</div>
+          </td>
+          <td>
+            <strong style="font-family: monospace;">{{ d.data_vencimento }}</strong>
+            <div style="font-size: 10.5px; color: {% if d.dias_restantes < 0 %}#dc2626{% elif d.dias_restantes <= 30 %}#d97706{% else %}#059669{% endif %}; font-weight: 700;">
+              {% if d.dias_restantes < 0 %}Vencido há {{ -d.dias_restantes }} dias{% else %}Restam {{ d.dias_restantes }} dias{% endif %}
+            </div>
+          </td>
+          <td>
+            {% if d.semaforo == 'Vencido' %}
+              <span class="status-badge critical" style="font-weight: 800;"><i class="fa-solid fa-ban"></i> VENCIDO</span>
+            {% elif d.semaforo == 'Vence <= 30d' %}
+              <span class="status-badge open" style="font-weight: 700;"><i class="fa-solid fa-clock"></i> Vence &le; 30d</span>
+            {% else %}
+              <span class="status-badge closed"><i class="fa-solid fa-check"></i> Regular</span>
+            {% endif %}
+          </td>
+          <td><span style="font-size: 11.5px; color: #334155; max-width: 240px; display: block; white-space: normal;">{{ d.observacoes or '--' }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ABA 2: MULTAS & AUTOS -->
+<div class="panel" id="tabMultas" style="display: none;">
+  <div class="panel-heading">
+    <div>
+      <h2>Multas de Trânsito (DETRAN/DER) &amp; Penalidades da Prefeitura</h2>
+      <p>Gestão de prazo de indicação de condutor, defesa/recurso e parecer exclusivo da Diretoria/Gerência.</p>
+    </div>
+  </div>
+  <div class="table-scroll">
+    <table class="jobs-table">
+      <thead>
+        <tr>
+          <th>AUTO (AIT) / ÓRGÃO</th>
+          <th>CARRO / MOTORISTA</th>
+          <th>INFRAÇÃO &amp; DESCRIÇÃO</th>
+          <th>DATA / PRAZO IND.</th>
+          <th>VALOR / PTS</th>
+          <th>STATUS</th>
+          <th>PARECER DIRETORIA</th>
+          <th style="text-align: right;">DECISÃO</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in multas %}
+        <tr {% if m.status == 'Aguardando Indicação' %}style="background: #fffbeb;"{% endif %}>
+          <td>
+            <strong style="color: #0284c7; font-family: monospace;">{{ m.auto_infracao }}</strong>
+            <div style="font-size: 11px; color: #64748b;">{{ m.orgao }} &middot; {{ m.tipo_infracao }}</div>
+          </td>
+          <td>
+            <strong style="font-family: monospace;"><i class="fa-solid fa-bus"></i> {{ m.prefixo_veiculo }}</strong>
+            <div style="font-size: 11.5px; color: #334155;">{{ m.motorista_nome }}</div>
+          </td>
+          <td><span style="font-size: 11.5px; color: #1e293b; max-width: 230px; display: block; white-space: normal;">{{ m.descricao }}</span></td>
+          <td>
+            <div style="font-size: 11.5px; font-family: monospace;">Inf: {{ m.data_infracao }}</div>
+            <div style="font-size: 11px; color: #dc2626; font-weight: 700; font-family: monospace;">Prazo: {{ m.prazo_indicacao }}</div>
+          </td>
+          <td>
+            <strong style="color: #dc2626;">R$ {{ m.valor_multa|moeda }}</strong>
+            <div style="font-size: 11px; color: #475569;">{{ m.pontos_cnh }} pts CNH</div>
+          </td>
+          <td>
+            <span class="status-badge {% if m.status == 'Pago / Baixado' %}closed{% elif m.status == 'Aguardando Indicação' %}critical{% else %}in_progress{% endif %}">
+              {{ m.status }}
+            </span>
+          </td>
+          <td>
+            <span style="font-size: 11px; color: #475569; max-width: 190px; display: block; white-space: normal;">
+              {{ m.parecer_diretoria or 'Sem parecer registrado' }}
+            </span>
+            {% if m.gestor_decisor %}<div style="font-size: 10px; color: #94a3b8;">{{ m.gestor_decisor }}</div>{% endif %}
+          </td>
+          <td style="text-align: right; white-space: nowrap;">
+            {% if pode_aprovar %}
+              <button type="button" onclick="abrirModalDecidirMulta({{ m.id }}, '{{ m.auto_infracao }}', '{{ m.status }}')"
+                style="background: #0f172a; color: #fff; border: none; padding: 5px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer;">
+                <i class="fa-solid fa-gavel"></i> Decidir
+              </button>
+            {% else %}
+              <span style="font-size: 10.5px; color: #94a3b8;"><i class="fa-solid fa-lock"></i> Diretoria</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- MODAL: NOVO DOCUMENTO -->
+<div class="modal-backdrop" id="modalNovoDoc">
+  <div class="modal-box" style="max-width: 560px;">
+    <div class="modal-header">
+      <h3><i class="fa-solid fa-file-shield" style="color: var(--primary);"></i> Cadastrar Documento no Semáforo Legal</h3>
+      <button style="font-size: 20px; color: #94a3b8; border: none; background: none; cursor: pointer;" onclick="document.getElementById('modalNovoDoc').classList.remove('is-open')">&times;</button>
+    </div>
+    <form action="/compliance/doc/novo" method="POST">
+      <div class="modal-body" style="padding: 18px;">
+        <div style="display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: 10px; margin-bottom: 12px;">
+          <div>
+            <label class="form-label">Entidade *</label>
+            <select name="tipo_entidade" class="form-select">
+              <option value="Motorista">Motorista</option>
+              <option value="Veículo">Veículo</option>
+            </select>
+          </div>
+          <div><label class="form-label">Nome / Prefixo *</label><input type="text" name="entidade_nome" class="form-input" placeholder="Ex: Carro 5022 ou Nome" required></div>
+          <div><label class="form-label">Matrícula / Placa</label><input type="text" name="identificador" class="form-input" placeholder="MOT-1105 / FQB-5022"></div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; margin-bottom: 12px;">
+          <div>
+            <label class="form-label">Tipo de Documento *</label>
+            <select name="tipo_documento" class="form-select">
+              <option>CNH Categoria D/E</option>
+              <option>Exame Toxicológico Periódico</option>
+              <option>Curso Transp. Coletivo (Res. 789)</option>
+              <option>Aferição Cronotacógrafo INMETRO</option>
+              <option>Vistoria Municipal Concessão</option>
+              <option>Seguro RCF-V / Passageiros</option>
+              <option>Laudo Elevador Acessibilidade PCD</option>
+            </select>
+          </div>
+          <div><label class="form-label">Nº Documento</label><input type="text" name="numero_doc" class="form-input" placeholder="Nº certidão/registro"></div>
+          <div><label class="form-label">Órgão Emissor</label><input type="text" name="orgao_emissor" class="form-input" placeholder="DETRAN / INMETRO"></div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
+          <div><label class="form-label">Emissão</label><input type="date" name="data_emissao" class="form-input" value="2026-12-01"></div>
+          <div><label class="form-label">Data de Vencimento *</label><input type="date" name="data_vencimento" class="form-input" value="2027-12-01" required></div>
+        </div>
+        <div><label class="form-label">Observações</label><input type="text" name="observacoes" class="form-input" placeholder="Detalhes de renovação ou bloqueio preventivo..."></div>
+      </div>
+      <div class="modal-footer" style="padding: 12px 18px; display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" class="btn-limpar-filtros" onclick="document.getElementById('modalNovoDoc').classList.remove('is-open')">Cancelar</button>
+        <button type="submit" class="btn-primary">Salvar Documento</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: NOVA MULTA / AIT -->
+<div class="modal-backdrop" id="modalNovaMulta">
+  <div class="modal-box" style="max-width: 580px;">
+    <div class="modal-header">
+      <h3><i class="fa-solid fa-gavel" style="color: #dc2626;"></i> Registrar Multa de Trânsito ou Auto da Prefeitura</h3>
+      <button style="font-size: 20px; color: #94a3b8; border: none; background: none; cursor: pointer;" onclick="document.getElementById('modalNovaMulta').classList.remove('is-open')">&times;</button>
+    </div>
+    <form action="/compliance/multa/novo" method="POST">
+      <div class="modal-body" style="padding: 18px;">
+        <div style="display: grid; grid-template-columns: 1.2fr 1fr 1.2fr; gap: 10px; margin-bottom: 12px;">
+          <div><label class="form-label">Nº Auto (AIT) *</label><input type="text" name="auto_infracao" class="form-input" placeholder="AIT-SP-998812" required></div>
+          <div>
+            <label class="form-label">Órgão</label>
+            <select name="orgao" class="form-select">
+              <option>DETRAN-SP</option>
+              <option>Prefeitura Itaquá</option>
+              <option>DER-SP</option>
+              <option>PRF</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Classificação</label>
+            <select name="tipo_infracao" class="form-select">
+              <option>Trânsito</option>
+              <option>Penalidade Concessão</option>
+            </select>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1.3fr 1.5fr; gap: 10px; margin-bottom: 12px;">
+          <div><label class="form-label">Prefixo Carro *</label><input type="text" name="prefixo_veiculo" class="form-input" placeholder="5045" required></div>
+          <div><label class="form-label">Linha</label><input type="text" name="linha" class="form-input" placeholder="Linha 504"></div>
+          <div><label class="form-label">Motorista Escalado</label><input type="text" name="motorista_nome" class="form-input" placeholder="Nome do motorista"></div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 0.7fr; gap: 10px; margin-bottom: 12px;">
+          <div><label class="form-label">Data Infração</label><input type="date" name="data_infracao" class="form-input" value="2026-12-01"></div>
+          <div><label class="form-label">Prazo Indicação *</label><input type="date" name="prazo_indicacao" class="form-input" value="2026-12-16" required></div>
+          <div><label class="form-label">Valor (R$) *</label><input type="number" step="0.01" name="valor_multa" class="form-input" value="195.23" required></div>
+          <div><label class="form-label">Pontos</label><input type="number" name="pontos_cnh" class="form-input" value="5"></div>
+        </div>
+        <div><label class="form-label">Descrição da Infração *</label><input type="text" name="descricao" class="form-input" placeholder="Ex: Avanço semáforo / Partida omitida fiscalização..." required></div>
+      </div>
+      <div class="modal-footer" style="padding: 12px 18px; display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" class="btn-limpar-filtros" onclick="document.getElementById('modalNovaMulta').classList.remove('is-open')">Cancelar</button>
+        <button type="submit" class="btn-primary" style="background: #dc2626;">Registrar AIT</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: DECISÃO DIRETORIA SOBRE MULTA -->
+<div class="modal-backdrop" id="modalDecidirMulta">
+  <div class="modal-box" style="max-width: 480px;">
+    <div class="modal-header">
+      <h3><i class="fa-solid fa-gavel" style="color: var(--primary);"></i> Decisão Diretoria — <span id="decAutoLabel"></span></h3>
+      <button style="font-size: 20px; color: #94a3b8; border: none; background: none; cursor: pointer;" onclick="document.getElementById('modalDecidirMulta').classList.remove('is-open')">&times;</button>
+    </div>
+    <form id="formDecidirMulta" method="POST">
+      <div class="modal-body" style="padding: 18px;">
+        <div style="margin-bottom: 12px;">
+          <label class="form-label">Nova Situação / Decisão *</label>
+          <select name="status" id="decStatusSel" class="form-select">
+            <option value="Condutor Indicado">Condutor Indicado (Dentro do Prazo)</option>
+            <option value="Em Recurso">Em Recurso / Defesa Prévia (GPS CCO)</option>
+            <option value="Pago / Baixado">Pago / Baixado (Com Desconto SNE 40%)</option>
+            <option value="Aguardando Indicação">Aguardando Indicação</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label">Parecer Executivo / Justificativa *</label>
+          <textarea name="parecer_diretoria" class="form-input" rows="3" placeholder="Ex: Condutor notificado e indicado via SNE; anexado log GPS para defesa..." required></textarea>
+        </div>
+      </div>
+      <div class="modal-footer" style="padding: 12px 18px; display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" class="btn-limpar-filtros" onclick="document.getElementById('modalDecidirMulta').classList.remove('is-open')">Cancelar</button>
+        <button type="submit" class="btn-primary">Confirmar Decisão</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function trocarAbaComp(aba) {
+    const isDocs = (aba === 'documentos');
+    document.getElementById('tabDocs').style.display = isDocs ? 'block' : 'none';
+    document.getElementById('tabMultas').style.display = isDocs ? 'none' : 'block';
+    document.getElementById('btnTabDocs').style.background = isDocs ? '#0284c7' : '#fff';
+    document.getElementById('btnTabDocs').style.color = isDocs ? '#fff' : '#334155';
+    document.getElementById('btnTabMultas').style.background = !isDocs ? '#dc2626' : '#fff';
+    document.getElementById('btnTabMultas').style.color = !isDocs ? '#fff' : '#334155';
+  }
+  function abrirModalDecidirMulta(id, auto, st) {
+    document.getElementById('formDecidirMulta').action = '/compliance/multa/decidir/' + id;
+    document.getElementById('decAutoLabel').textContent = auto;
+    document.getElementById('decStatusSel').value = st;
+    document.getElementById('modalDecidirMulta').classList.add('is-open');
+  }
+  trocarAbaComp('{{ aba_ativa }}');
+</script>
+{% endblock %}

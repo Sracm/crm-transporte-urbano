@@ -1,44 +1,52 @@
 {% extends "base.html" %}
 
 {% block title %}Colaboradores{% endblock %}
-{% block page_breadcrumb %}Colaboradores (60){% endblock %}
+{% block page_breadcrumb %}Colaboradores{% endblock %}
 
 {% block content %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    {% for cat, msg in messages %}
+    <div style="padding: 10px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 12.5px; font-weight: 700; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;">
+      <i class="fa-solid fa-circle-check"></i> {{ msg }}
+    </div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
 <!-- HEADING DA PÁGINA -->
 <div class="page-heading">
   <div>
     <div class="eyebrow">QUADRO DE PESSOAL & DEPARTAMENTOS</div>
-    <h1>Colaboradores Cadastrados (60 Usuários)</h1>
-    <p>Estrutura organizacional dividida em 10 departamentos com controle de acessos e permissões.</p>
+    <h1>Colaboradores Cadastrados ({{ kpis_colab.total }} Usuários)</h1>
+    <p>Estrutura organizacional com controle de acessos, cargos, status e integração ao semáforo legal (CNH D/E e Toxicológico).</p>
   </div>
 
-  <div style="display: flex; gap: 8px; align-items: center;">
-    <span style="font-size: 12px; color: #64748b; font-weight: 600;">Filtrar Setor:</span>
-    <select class="form-select" style="width: auto; padding: 7px 12px; font-size: 12.5px;" onchange="window.location.href='/colaboradores?dept=' + encodeURIComponent(this.value)">
+  <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+    <a href="/compliance" style="background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; padding: 7px 12px; border-radius: 7px; font-size: 12px; font-weight: 700; text-decoration: none;">
+      <i class="fa-solid fa-id-card-clip"></i> Semáforo CNH / Toxicológico
+    </a>
+    <button class="btn-primary" onclick="document.getElementById('modalNovoColab').classList.add('is-open')">
+      <i class="fa-solid fa-user-plus"></i> Novo Colaborador
+    </button>
+    <select class="form-select" style="width: auto; padding: 7px 12px; font-size: 12px;" onchange="window.location.href='/colaboradores?dept=' + encodeURIComponent(this.value)">
       <option value="Todos" {% if dept_sel == 'Todos' %}selected{% endif %}>Todos os Departamentos</option>
-      <option value="Gerente Operacional" {% if dept_sel == 'Gerente Operacional' %}selected{% endif %}>Gerente Operacional</option>
-      <option value="Gerente Administrativo" {% if dept_sel == 'Gerente Administrativo' %}selected{% endif %}>Gerente Administrativo</option>
-      <option value="Diretor de Operações" {% if dept_sel == 'Diretor de Operações' %}selected{% endif %}>Diretor de Operações</option>
-      <option value="Manutenção" {% if dept_sel == 'Manutenção' %}selected{% endif %}>Manutenção</option>
-      <option value="RH" {% if dept_sel == 'RH' %}selected{% endif %}>RH</option>
-      <option value="Treinamento" {% if dept_sel == 'Treinamento' %}selected{% endif %}>Treinamento</option>
-      <option value="Contas a Pagar" {% if dept_sel == 'Contas a Pagar' %}selected{% endif %}>Contas a Pagar</option>
-      <option value="Contas a Receber" {% if dept_sel == 'Contas a Receber' %}selected{% endif %}>Contas a Receber</option>
-      <option value="Garagem" {% if dept_sel == 'Garagem' %}selected{% endif %}>Garagem</option>
-      <option value="Portaria" {% if dept_sel == 'Portaria' %}selected{% endif %}>Portaria</option>
+      {% for d in lista_depts %}
+      <option value="{{ d }}" {% if dept_sel == d %}selected{% endif %}>{{ d }}</option>
+      {% endfor %}
     </select>
   </div>
 </div>
 
-<!-- 4 KPI CARDS -->
+<!-- 4 KPI CARDS DINÂMICOS -->
 <div class="metrics">
   <article class="metric">
     <div class="metric-top">
       <span>Total de Colaboradores</span>
       <span class="metric-icon emerald"><i class="fa-solid fa-users"></i></span>
     </div>
-    <strong>60 Ativos</strong>
-    <p>Cadastrados e habilitados no sistema</p>
+    <strong>{{ kpis_colab.ativos }} Ativos</strong>
+    <p>De {{ kpis_colab.total }} cadastrados no banco</p>
   </article>
 
   <article class="metric">
@@ -46,7 +54,7 @@
       <span>Departamentos</span>
       <span class="metric-icon blue"><i class="fa-solid fa-sitemap"></i></span>
     </div>
-    <strong>10 Setores</strong>
+    <strong>{{ kpis_colab.setores }} Setores</strong>
     <p>Com hierarquia e SLA definidos</p>
   </article>
 
@@ -55,8 +63,8 @@
       <span>Operação & Tráfego</span>
       <span class="metric-icon violet"><i class="fa-solid fa-bus"></i></span>
     </div>
-    <strong>28 Motoristas / Fiscais</strong>
-    <p>Alocados nas linhas principais</p>
+    <strong>{{ kpis_colab.operacao }} Colaboradores</strong>
+    <p>Tráfego, CCO, Garagem e Portaria</p>
   </article>
 
   <article class="metric">
@@ -64,8 +72,8 @@
       <span>Oficina & Manutenção</span>
       <span class="metric-icon amber"><i class="fa-solid fa-wrench"></i></span>
     </div>
-    <strong>12 Mecânicos / Eletricistas</strong>
-    <p>Atendimento preventivo e corretivo</p>
+    <strong>{{ kpis_colab.oficina }} Técnicos</strong>
+    <p>Mecânicos, eletricistas e funilaria</p>
   </article>
 </div>
 
@@ -74,7 +82,7 @@
   <div class="panel-heading">
     <div>
       <h2>Diretório de Colaboradores</h2>
-      <p>Listagem completa com matrícula, cargo, setor e e-mail institucional.</p>
+      <p>Listagem completa com matrícula, cargo, setor, e-mail e gestão de status.</p>
     </div>
     <div class="search-field" style="max-width: 250px;">
       <i class="fa-solid fa-magnifying-glass"></i>
@@ -90,7 +98,7 @@
           <th>DEPARTAMENTO</th>
           <th>CARGO</th>
           <th>E-MAIL</th>
-          <th>TELEFONE / RAMAL</th>
+          <th>TELEFONE</th>
           <th>STATUS</th>
         </tr>
       </thead>
@@ -108,25 +116,77 @@
               </div>
             </div>
           </td>
+          <td><span style="font-weight: 600; color: #334155; font-size: 12px;">{{ c.departamento }}</span></td>
+          <td><span style="color: #475569; font-size: 12px;">{{ c.cargo }}</span></td>
+          <td><span style="font-size: 12px; color: #0284c7; font-family: monospace;">{{ c.email }}</span></td>
+          <td><span style="font-size: 11.5px; color: #64748b;">{{ c.telefone or '--' }}</span></td>
           <td>
-            <span style="font-weight: 600; color: #334155; font-size: 12px;">{{ c.departamento }}</span>
-          </td>
-          <td>
-            <span style="color: #475569; font-size: 12px;">{{ c.cargo }}</span>
-          </td>
-          <td>
-            <span style="font-size: 12px; color: #0284c7; font-family: monospace;">{{ c.email }}</span>
-          </td>
-          <td>
-            <span style="font-size: 11.5px; color: #64748b;">{{ c.telefone or '--' }}</span>
-          </td>
-          <td>
-            <span class="status-badge closed"><i class="fa-solid fa-check" style="font-size: 7px;"></i> {{ c.status }}</span>
+            <span class="status-badge {% if c.status == 'Ativo' %}closed{% else %}critical{% endif %}">
+              <i class="fa-solid fa-check" style="font-size: 7px;"></i> {{ c.status }}
+            </span>
           </td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
+  </div>
+</div>
+
+<!-- MODAL: NOVO COLABORADOR -->
+<div class="modal-backdrop" id="modalNovoColab">
+  <div class="modal-box" style="max-width: 560px;">
+    <div class="modal-header">
+      <h3><i class="fa-solid fa-user-plus" style="color: var(--primary);"></i> Cadastrar Novo Colaborador</h3>
+      <button style="font-size: 20px; color: #94a3b8; border: none; background: none; cursor: pointer;" onclick="document.getElementById('modalNovoColab').classList.remove('is-open')">&times;</button>
+    </div>
+    <form action="/colaboradores/novo" method="POST">
+      <div class="modal-body" style="padding: 18px;">
+        <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 12px; margin-bottom: 12px;">
+          <div>
+            <label class="form-label">Matrícula *</label>
+            <input type="text" name="matricula" class="form-input" placeholder="Ex: VUR-1099" required>
+          </div>
+          <div>
+            <label class="form-label">Nome Completo *</label>
+            <input type="text" name="nome" class="form-input" placeholder="Ex: João Paulo da Silva" required>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+          <div>
+            <label class="form-label">Departamento *</label>
+            <select name="departamento" class="form-select" required>
+              <option value="Gerente Operacional">Gerente Operacional / Tráfego</option>
+              <option value="Manutenção">Manutenção (Oficina)</option>
+              <option value="Garagem">Garagem (Pátio)</option>
+              <option value="Portaria">Portaria (Guarita)</option>
+              <option value="RH">RH / DHO</option>
+              <option value="Treinamento">Treinamento</option>
+              <option value="Contas a Pagar">Contas a Pagar</option>
+              <option value="Contas a Receber">Contas a Receber</option>
+              <option value="Gerente Administrativo">Gerente Administrativo</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Cargo *</label>
+            <input type="text" name="cargo" class="form-input" placeholder="Ex: Motorista Ônibus Urbano" required>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 12px;">
+          <div>
+            <label class="form-label">E-mail Corporativo *</label>
+            <input type="email" name="email" class="form-input" placeholder="nome@expressoplanalto.com.br" required>
+          </div>
+          <div>
+            <label class="form-label">Telefone / WhatsApp</label>
+            <input type="text" name="telefone" class="form-input" placeholder="(11) 99999-0000">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer" style="padding: 12px 18px; display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" class="btn-limpar-filtros" onclick="document.getElementById('modalNovoColab').classList.remove('is-open')">Cancelar</button>
+        <button type="submit" class="btn-primary">Salvar Colaborador</button>
+      </div>
+    </form>
   </div>
 </div>
 

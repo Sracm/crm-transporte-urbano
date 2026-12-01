@@ -140,6 +140,47 @@
         </a>
         {% endif %}
 
+        {% if current_user.is_admin or 'bilhetagem' in current_user.allowed_routes %}
+        <a href="{{ url_for('bilhetagem_view') }}"
+          class="nav-item {% if '/bilhetagem' in request.path %}active{% endif %}" onclick="closeSidebarOnMobile()">
+          <i class="fa-solid fa-ticket"></i>
+          <span>Bilhetagem & IPK</span>
+        </a>
+        {% endif %}
+
+        {% if current_user.is_admin or 'escala' in current_user.allowed_routes %}
+        <a href="{{ url_for('escala_view') }}"
+          class="nav-item {% if '/escala' in request.path %}active{% endif %}" onclick="closeSidebarOnMobile()">
+          <i class="fa-solid fa-calendar-check"></i>
+          <span>Escala & ICV</span>
+          {% if escala_alertas_count and escala_alertas_count > 0 %}
+          <span class="nav-count" style="background: #f59e0b; color: #fff;">{{ escala_alertas_count }}</span>
+          {% endif %}
+        </a>
+        {% endif %}
+
+        {% if current_user.is_admin or 'pneus_pecas' in current_user.allowed_routes %}
+        <a href="{{ url_for('pneus_pecas_view') }}"
+          class="nav-item {% if '/pneus-pecas' in request.path %}active{% endif %}" onclick="closeSidebarOnMobile()">
+          <i class="fa-solid fa-compact-disc"></i>
+          <span>Pneus & Peças</span>
+          {% if pneus_pecas_alertas_count and pneus_pecas_alertas_count > 0 %}
+          <span class="nav-count" style="background: #f59e0b; color: #fff;">{{ pneus_pecas_alertas_count }}</span>
+          {% endif %}
+        </a>
+        {% endif %}
+
+        {% if current_user.is_admin or 'compliance' in current_user.allowed_routes %}
+        <a href="{{ url_for('compliance_view') }}"
+          class="nav-item {% if '/compliance' in request.path %}active{% endif %}" onclick="closeSidebarOnMobile()">
+          <i class="fa-solid fa-scale-balanced"></i>
+          <span>Compliance & Multas</span>
+          {% if compliance_alertas_count and compliance_alertas_count > 0 %}
+          <span class="nav-count" style="background: #ef4444; color: #fff;">{{ compliance_alertas_count }}</span>
+          {% endif %}
+        </a>
+        {% endif %}
+
         {% if current_user.is_admin or 'sac' in current_user.allowed_routes %}
         <a href="{{ url_for('sac_view') }}" class="nav-item {% if '/sac' in request.path %}active{% endif %}"
           onclick="closeSidebarOnMobile()">

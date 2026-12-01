@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+
+{% block title %}Escala Diária & ICV (Lei 13.103){% endblock %}
+{% block page_breadcrumb %}Escala & ICV{% endblock %}
+
+{% block content %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    {% for cat, msg in messages %}
+    <div style="padding: 10px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 8px;
+      {% if cat == 'danger' %}background: #fef2f2; color: #b91c1c; border: 1px solid #fca5a5;
+      {% else %}background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;{% endif %}">
+      <i class="fa-solid {% if cat == 'danger' %}fa-triangle-exclamation{% else %}fa-circle-check{% endif %}"></i><span>{{ msg }}</span>
+    </div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">PLANEJAMENTO DE TRÁFEGO, TABELA HORÁRIA & JORNADA DO MOTORISTA</div>
+    <h1>Escala Diária, Cumprimento de Viagens (ICV) & Lei 13.103</h1>
+    <p>Alocação de motoristas por turno, carro e linha com monitoramento automático de interjornada mínima de 11 horas (Lei do Motorista) e ICV.</p>
+  </div>
+  <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+    <select class="form-select" style="width: auto; padding: 7px 12px; font-size: 12px;" onchange="window.location.href='/escala?turno=' + encodeURIComponent(this.value)">
+      <option value="Todos" {% if turno_atual == 'Todos' %}selected{% endif %}>Todos os Turnos</option>
+      <option value="1º Turno (Manhã)" {% if turno_atual == '1º Turno (Manhã)' %}selected{% endif %}>1º Turno (Manhã)</option>
+      <option value="2º Turno (Tarde/Noite)" {% if turno_atual == '2º Turno (Tarde/Noite)' %}selected{% endif %}>2º Turno (Tarde/Noite)</option>
+      <option value="Pegada Dupla (Pico)" {% if turno_atual == 'Pegada Dupla (Pico)' %}selected{% endif %}>Pegada Dupla (Pico)</option>
+    </select>
+    <button class="btn-primary" onclick="document.getElementById('modalNovaEscala').classList.add('is-open')">
+      <i class="fa-solid fa-plus"></i> Nova Escala
+    </button>
+  </div>
+</div>
+
+{% if kpis_esc.alertas_lei > 0 %}
+<div style="background: #fef2f2; border: 1px solid #fca5a5; border-left: 5px solid #dc2626; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+  <div style="color: #991b1b; font-size: 13px;">
+    <strong><i class="fa-solid fa-gavel"></i> ALERTA TRABALHISTA — LEI 13.103 (INTERJORNADA &lt; 11h):</strong>
+    Foram detectados <strong>{{ kpis_esc.alertas_lei }} motorista(s)</strong> escalados com descanso inferior a 11 horas entre jornadas. Acione folguista imediatamente para evitar passivo trabalhista e risco de fadiga.
+  </div>
+</div>
+{% endif %}
+
+<div class="metrics">
+  <article class="metric">
+    <div class="metric-top">
+      <span>ICV — Cumprimento de Viagens</span>
+      <span class="metric-icon emerald"><i class="fa-solid fa-check-double"></i></span>
+    </div>
+    <strong style="color: {% if kpis_esc.icv_geral >= 98 %}#059669{% else %}#d97706{% endif %};">{{ kpis_esc.icv_geral }}%</strong>
+    <p>{{ kpis_esc.viagens_realizadas }} de {{ kpis_esc.viagens_programadas }} viagens cumpridas (Meta &ge; 98,5%)</p>
+  </article>
+
+  <article class="metric">
+    <div class="metric-top">
+      <span>Escalas Programadas</span>
+      <span class="metric-icon blue"><i class="fa-solid fa-calendar-days"></i></span>
+    </div>
+    <strong>{{ kpis_esc.total_escalas }} Tabelas</strong>
+    <p>{{ kpis_esc.em_operacao }} em operação ativa / concluídas</p>
+  </article>
+
+  <article class="metric">
+    <div class="metric-top">
+      <span>Alertas Lei 13.103 (&lt; 11h)</span>
+      <span class="metric-icon" style="background: #fef2f2; color: #dc2626;"><i class="fa-solid fa-user-clock"></i></span>
+    </div>
+    <strong style="color: {% if kpis_esc.alertas_lei > 0 %}#dc2626{% else %}#059669{% endif %};">{{ kpis_esc.alertas_lei }}</strong>
+    <p>Descanso mínimo legal entre jornadas</p>
+  </article>
+
+  <article class="metric">
+    <div class="metric-top">
+      <span>Viagens Omitidas / Perdas</span>
+      <span class="metric-icon amber"><i class="fa-solid fa-triangle-exclamation"></i></span>
+    </div>
+    <strong>{{ kpis_esc.viagens_programadas - kpis_esc.viagens_realizadas }}</strong>
+    <p>Sujeitas a justificativa CCO junto à Prefeitura</p>
+  </article>
+</div>
+
+<div class="panel">
+  <div class="panel-heading">
+    <div>
+      <h2>Quadro de Escala Operacional (Motorista &times; Carro &times; Linha)</h2>
+      <p>Controle integrado de pegada, horário, viagens realizadas e conformidade de descanso.</p>
+    </div>
+    <div class="search-field" style="max-width: 250px;">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input type="text" id="buscaEscala" placeholder="Buscar motorista, carro ou linha..." onkeyup="filtrarEscala()">
+    </div>
+  </div>
+  <div class="table-scroll">
+    <table class="jobs-table" id="tabelaEscala">
+      <thead>
+        <tr>
+          <th>DATA / TURNO</th>
+          <th>MOTORISTA</th>
+          <th>CARRO / LINHA</th>
+          <th>HORÁRIO</th>
+          <th>VIAGENS (ICV)</th>
+          <th>INTERJORNADA</th>
+          <th>STATUS</th>
+          <th>OBSERVAÇÕES</th>
+          <th style="text-align: right;">AÇÃO</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in escalas %}
+        <tr {% if e.alerta_lei %}style="background: #fff5f5;"{% endif %}>
+          <td>
+            <strong style="font-family: monospace; font-size: 12px;">{{ e.data_escala }}</strong>
+            <div style="font-size: 11px; color: #64748b;">{{ e.turno }}</div>
+          </td>
+          <td>
+            <strong style="color: #0f172a;">{{ e.motorista_nome }}</strong>
+            <div style="font-size: 11px; color: #64748b; font-family: monospace;">{{ e.matricula }}</div>
+          </td>
+          <td>
+            <strong style="color: #0284c7; font-family: monospace;"><i class="fa-solid fa-bus"></i> {{ e.prefixo_veiculo }}</strong>
+            <div style="font-size: 11.5px; color: #334155;">{{ e.linha }}</div>
+          </td>
+          <td><span style="font-family: monospace; font-weight: 600;">{{ e.hora_inicio }} - {{ e.hora_fim }}</span></td>
+          <td>
+            <strong>{{ e.viagens_realizadas }}/{{ e.viagens_programadas }}</strong>
+            <span class="status-badge {% if e.icv_linha >= 98 %}closed{% else %}open{% endif %}" style="margin-left: 4px; font-size: 10.5px;">{{ e.icv_linha }}%</span>
+          </td>
+          <td>
+            {% if e.alerta_lei %}
+              <span class="status-badge critical" style="font-weight: 800;"><i class="fa-solid fa-triangle-exclamation"></i> {{ "%.1f"|format(e.interjornada_horas) }}h (&lt;11h)</span>
+            {% else %}
+              <span class="status-badge closed"><i class="fa-solid fa-check"></i> {{ "%.1f"|format(e.interjornada_horas) }}h</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if e.status_escala == 'Alerta Interjornada' %}
+              <span class="status-badge critical">{{ e.status_escala }}</span>
+            {% elif e.status_escala in ('Em Operação', 'Concluída') %}
+              <span class="status-badge closed">{{ e.status_escala }}</span>
+            {% else %}
+              <span class="status-badge in_progress">{{ e.status_escala }}</span>
+            {% endif %}
+          </td>
+          <td><span style="font-size: 11.5px; color: #475569; max-width: 220px; display: block; white-space: normal;">{{ e.observacoes or '--' }}</span></td>
+          <td style="text-align: right; white-space: nowrap;">
+            {% if e.status_escala != 'Concluída' %}
+            <form action="/escala/status/{{ e.id }}" method="POST" style="display: inline;">
+              <input type="hidden" name="status_escala" value="Concluída">
+              <button type="submit" style="background: #10b981; color: #fff; border: none; padding: 5px 9px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer;">
+                <i class="fa-solid fa-flag-checkered"></i> Concluir
+              </button>
+            </form>
+            {% else %}
+              <span style="font-size: 11px; color: #059669; font-weight: 700;"><i class="fa-solid fa-circle-check"></i> Encerrada</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- MODAL: NOVA ESCALA -->
+<div class="modal-backdrop" id="modalNovaEscala">
+  <div class="modal-box" style="max-width: 580px;">
+    <div class="modal-header">
+      <h3><i class="fa-solid fa-calendar-check" style="color: var(--primary);"></i> Programar Escala de Motorista</h3>
+      <button style="font-size: 20px; color: #94a3b8; border: none; background: none; cursor: pointer;" onclick="document.getElementById('modalNovaEscala').classList.remove('is-open')">&times;</button>
+    </div>
+    <form action="/escala/novo" method="POST">
+      <div class="modal-body" style="padding: 18px;">
+        <div style="display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 10px; margin-bottom: 12px;">
+          <div><label class="form-label">Data *</label><input type="date" name="data_escala" class="form-input" value="2026-12-01" required></div>
+          <div>
+            <label class="form-label">Turno *</label>
+            <select name="turno" class="form-select">
+              <option value="1º Turno (Manhã)">1º Turno (Manhã)</option>
+              <option value="2º Turno (Tarde/Noite)">2º Turno (Tarde/Noite)</option>
+              <option value="Pegada Dupla (Pico)">Pegada Dupla (Pico)</option>
+            </select>
+          </div>
+          <div><label class="form-label">Prefixo Carro *</label><input type="text" name="prefixo_veiculo" class="form-input" placeholder="Ex: 5014" required></div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 10px; margin-bottom: 12px;">
+          <div><label class="form-label">Motorista *</label><input type="text" name="motorista_nome" class="form-input" placeholder="Nome completo" required></div>
+          <div><label class="form-label">Matrícula</label><input type="text" name="matricula" class="form-input" placeholder="MOT-1250"></div>
+        </div>
+        <div style="margin-bottom: 12px;">
+          <label class="form-label">Linha / Itinerário *</label>
+          <input type="text" name="linha" class="form-input" placeholder="Linha 801 - Central x Term. Sul" required>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 12px;">
+          <div><label class="form-label">Início</label><input type="time" name="hora_inicio" class="form-input" value="05:00"></div>
+          <div><label class="form-label">Fim</label><input type="time" name="hora_fim" class="form-input" value="13:10"></div>
+          <div><label class="form-label">Viag. Prog.</label><input type="number" name="viagens_programadas" class="form-input" value="10"></div>
+          <div><label class="form-label">Viag. Real.</label><input type="number" name="viagens_realizadas" class="form-input" value="10"></div>
+          <div><label class="form-label">Descanso (h)*</label><input type="number" step="0.5" name="interjornada_horas" class="form-input" value="12.0" required></div>
+        </div>
+        <div>
+          <label class="form-label">Observações CCO</label>
+          <input type="text" name="observacoes" class="form-input" placeholder="Nota operacional ou alerta de substituição...">
+        </div>
+      </div>
+      <div class="modal-footer" style="padding: 12px 18px; display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" class="btn-limpar-filtros" onclick="document.getElementById('modalNovaEscala').classList.remove('is-open')">Cancelar</button>
+        <button type="submit" class="btn-primary">Salvar Escala</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function filtrarEscala() {
+    const v = document.getElementById('buscaEscala').value.toLowerCase();
+    const rows = document.getElementById('tabelaEscala').getElementsByTagName('tr');
+    for (let i = 1; i < rows.length; i++) {
+      rows[i].style.display = rows[i].textContent.toLowerCase().includes(v) ? '' : 'none';
+    }
+  }
+</script>
+{% endblock %}

@@ -32,7 +32,7 @@ def get_user_access_policy(user):
         return {
             "is_admin": True,
             "default_route": "dashboard",
-            "allowed_routes": ["*", "dashboard", "chamados", "ponto", "cco", "telemetria", "oficina", "portaria", "financeiro", "colaboradores", "emails", "sac", "sinistros", "achados", "abastecimento"]
+            "allowed_routes": ["*", "dashboard", "chamados", "ponto", "cco", "telemetria", "oficina", "portaria", "financeiro", "colaboradores", "emails", "sac", "sinistros", "achados", "abastecimento", "bilhetagem", "escala", "pneus_pecas", "compliance"]
         }
         
     # 2. GERENTE OPERACIONAL / GERENTE EXECUTIVO / FROTA CCO
@@ -40,7 +40,7 @@ def get_user_access_policy(user):
         return {
             "is_admin": False,
             "default_route": "cco_view",
-            "allowed_routes": ["cco", "telemetria", "chamados", "oficina", "portaria", "colaboradores", "sac", "sinistros", "achados", "abastecimento"]
+            "allowed_routes": ["cco", "telemetria", "chamados", "oficina", "portaria", "colaboradores", "sac", "sinistros", "achados", "abastecimento", "bilhetagem", "escala", "pneus_pecas", "compliance"]
         }
 
     # 3. GERENTE ADM
@@ -48,7 +48,7 @@ def get_user_access_policy(user):
         return {
             "is_admin": False,
             "default_route": "dashboard",
-            "allowed_routes": ["dashboard", "chamados", "financeiro", "colaboradores", "ponto", "sac", "sinistros", "achados", "abastecimento"]
+            "allowed_routes": ["dashboard", "chamados", "financeiro", "colaboradores", "ponto", "sac", "sinistros", "achados", "abastecimento", "bilhetagem", "escala", "pneus_pecas", "compliance"]
         }
         
     # 4. OFICINA & MANUTENÇÃO (BOX)
@@ -56,7 +56,7 @@ def get_user_access_policy(user):
         return {
             "is_admin": False,
             "default_route": "chamados_view",
-            "allowed_routes": ["oficina", "telemetria", "chamados", "sinistros", "abastecimento"]
+            "allowed_routes": ["oficina", "telemetria", "chamados", "sinistros", "abastecimento", "pneus_pecas"]
         }
         
     # 5. DHO & TREINAMENTO
@@ -64,7 +64,7 @@ def get_user_access_policy(user):
         return {
             "is_admin": False,
             "default_route": "ponto_view",
-            "allowed_routes": ["ponto", "colaboradores", "chamados", "sac"]
+            "allowed_routes": ["ponto", "colaboradores", "chamados", "sac", "escala", "compliance"]
         }
         
     # 6. GARAGEM (PÁTIO & PORTARIA)
@@ -72,7 +72,7 @@ def get_user_access_policy(user):
         return {
             "is_admin": False,
             "default_route": "portaria_view",
-            "allowed_routes": ["portaria", "cco", "chamados", "achados", "sinistros", "abastecimento"]
+            "allowed_routes": ["portaria", "cco", "chamados", "achados", "sinistros", "abastecimento", "escala", "pneus_pecas"]
         }
         
     # 7. FINANCEIRO
@@ -80,7 +80,7 @@ def get_user_access_policy(user):
         return {
             "is_admin": False,
             "default_route": "financeiro_view",
-            "allowed_routes": ["financeiro", "chamados", "abastecimento"]
+            "allowed_routes": ["financeiro", "chamados", "abastecimento", "bilhetagem", "compliance"]
         }
         
     # PADRÃO
@@ -169,6 +169,14 @@ def require_login():
             section = "achados"
         elif path.startswith("/abastecimento"):
             section = "abastecimento"
+        elif path.startswith("/bilhetagem"):
+            section = "bilhetagem"
+        elif path.startswith("/escala"):
+            section = "escala"
+        elif path.startswith("/pneus") or path.startswith("/pecas"):
+            section = "pneus_pecas"
+        elif path.startswith("/compliance"):
+            section = "compliance"
             
         allowed = session.get("allowed_routes", [])
         if section and "*" not in allowed and section not in allowed:
@@ -664,6 +672,29 @@ def inject_global_metrics():
         ach_disp = cursor.fetchone()[0]
         cursor.execute("SELECT COUNT(*) FROM abastecimento_lancamentos WHERE status_auditoria = 'Pendente Auditoria'")
         abast_alertas = cursor.fetchone()[0]
+        try:
+            cursor.execute("SELECT COUNT(*) FROM escala_operacional WHERE interjornada_horas < 11.0")
+            escala_alertas = cursor.fetchone()[0]
+        except Exception:
+            escala_alertas = 0
+        try:
+            cursor.execute("SELECT COUNT(*) FROM pneus_frota WHERE sulco_mm <= 3.0")
+            pneus_al = cursor.fetchone()[0]
+            cursor.execute("SELECT COUNT(*) FROM estoque_pecas WHERE quantidade_atual <= estoque_minimo")
+            pecas_al = cursor.fetchone()[0]
+            pneus_pecas_alertas = pneus_al + pecas_al
+        except Exception:
+            pneus_pecas_alertas = 0
+        try:
+            hoje_str = datetime.now().strftime("%Y-%m-%d")
+            limite_30d = (datetime.now() + timedelta(days=30)).strftime("%Y-%m-%d")
+            cursor.execute("SELECT COUNT(*) FROM compliance_documentos WHERE data_vencimento <= ?", (limite_30d,))
+            docs_al = cursor.fetchone()[0]
+            cursor.execute("SELECT COUNT(*) FROM multas_infracoes WHERE status = 'Aguardando Indicação'")
+            multas_al = cursor.fetchone()[0]
+            compliance_alertas = docs_al + multas_al
+        except Exception:
+            compliance_alertas = 0
         conn.close()
         return {
             'current_user': current_user,
@@ -673,7 +704,10 @@ def inject_global_metrics():
             'sac_pendentes_count': sac_pend,
             'sinistros_pendentes_count': sin_pend,
             'achados_disponiveis_count': ach_disp,
-            'abastecimento_alertas_count': abast_alertas
+            'abastecimento_alertas_count': abast_alertas,
+            'escala_alertas_count': escala_alertas,
+            'pneus_pecas_alertas_count': pneus_pecas_alertas,
+            'compliance_alertas_count': compliance_alertas
         }
     except Exception:
         return {
@@ -684,7 +718,10 @@ def inject_global_metrics():
             'sac_pendentes_count': 2,
             'sinistros_pendentes_count': 1,
             'achados_disponiveis_count': 2,
-            'abastecimento_alertas_count': 0
+            'abastecimento_alertas_count': 0,
+            'escala_alertas_count': 0,
+            'pneus_pecas_alertas_count': 0,
+            'compliance_alertas_count': 0
         }
 
 # ==================== ROTAS DE AUTENTICAÇÃO ====================
@@ -835,6 +872,66 @@ def dashboard():
     cursor.execute("SELECT SUM(valor) FROM financeiro_integracao WHERE tipo = 'Receber' AND status = 'Pendente'")
     total_a_receber = cursor.fetchone()[0] or 0.0
 
+    # Resumo Executivo Dinâmico dos Módulos de Transporte Urbano
+    try:
+        cursor.execute("SELECT COUNT(*) FROM oficina_ordens_servico WHERE status != 'Concluído / Liberado'")
+        oficina_ab = cursor.fetchone()[0] or 0
+    except Exception:
+        oficina_ab = 6
+    carros_oficina_dash = min(max(1, oficina_ab), 20)
+    frota_total_dash = 150
+    frota_disp_dash = frota_total_dash - carros_oficina_dash
+    frota_em_linha_dash = max(0, frota_disp_dash - 4)
+    disp_pct_dash = round((frota_disp_dash / frota_total_dash) * 100.0, 1)
+
+    try:
+        cursor.execute("SELECT COALESCE(SUM(receita_total),0), COALESCE(AVG(ipk),2.42) FROM bilhetagem_diaria")
+        row_b = cursor.fetchone()
+        rec_bil_7d = round(float(row_b[0] or 0.0), 2)
+        ipk_med = round(float(row_b[1] or 2.42), 2)
+    except Exception:
+        rec_bil_7d, ipk_med = 0.0, 2.42
+
+    try:
+        cursor.execute("SELECT COALESCE(SUM(viagens_realizadas),0), COALESCE(SUM(viagens_programadas),1), SUM(CASE WHEN interjornada_horas < 11.0 THEN 1 ELSE 0 END) FROM escala_operacional")
+        row_e = cursor.fetchone()
+        icv_pct = round((float(row_e[0] or 0) / max(1.0, float(row_e[1] or 1))) * 100.0, 1)
+        alertas_interj = int(row_e[2] or 0)
+    except Exception:
+        icv_pct, alertas_interj = 98.5, 0
+
+    try:
+        cursor.execute("SELECT COUNT(*) FROM pneus_frota WHERE sulco_mm <= 3.0")
+        pneus_crit = cursor.fetchone()[0] or 0
+        cursor.execute("SELECT COUNT(*) FROM estoque_pecas WHERE quantidade_atual <= estoque_minimo")
+        pecas_bx = cursor.fetchone()[0] or 0
+    except Exception:
+        pneus_crit, pecas_bx = 0, 0
+
+    try:
+        hoje_d = datetime.now().strftime("%Y-%m-%d")
+        cursor.execute("SELECT COUNT(*) FROM compliance_documentos WHERE data_vencimento < ?", (hoje_d,))
+        docs_venc = cursor.fetchone()[0] or 0
+        cursor.execute("SELECT COUNT(*) FROM multas_infracoes WHERE status != 'Pago / Baixado'")
+        multas_ab = cursor.fetchone()[0] or 0
+    except Exception:
+        docs_venc, multas_ab = 0, 0
+
+    resumo_exec = {
+        "frota_em_linha": frota_em_linha_dash,
+        "disponibilidade_pct": disp_pct_dash,
+        "carros_oficina": carros_oficina_dash,
+        "receita_bilhetagem_7d": rec_bil_7d,
+        "ipk_medio": ipk_med,
+        "icv_pct": icv_pct,
+        "alertas_interjornada": alertas_interj,
+        "pneus_criticos": pneus_crit,
+        "pecas_baixas": pecas_bx,
+        "docs_vencidos": docs_venc,
+        "multas_abertas": multas_ab,
+        "total_alertas_criticos": docs_venc + alertas_interj + pneus_crit + pecas_bx
+    }
+
     conn.close()
     
     return render_template(
@@ -849,7 +946,8 @@ def dashboard():
         atividades_recentes=atividades_recentes,
         total_a_pagar=total_a_pagar,
         total_a_receber=total_a_receber,
-        departamento_atual=departamento
+        departamento_atual=departamento,
+        resumo_exec=resumo_exec
     )
 
 def classificar_departamento_chamado(item):
@@ -1971,26 +2069,122 @@ def portaria_view():
     
     cursor.execute("SELECT id, nome FROM usuarios WHERE departamento = 'Portaria'")
     porteiros = cursor.fetchall()
+
+    # KPIs dinâmicos de Portaria & Garagem
+    try:
+        cursor.execute("SELECT COUNT(*) FROM oficina_ordens_servico WHERE status != 'Concluído / Liberado'")
+        oficina_ab = cursor.fetchone()[0] or 0
+    except Exception:
+        oficina_ab = 5
+    em_linha = max(0, 150 - min(max(1, oficina_ab), 20) - 4)
+
+    niveis = []
+    retidos = 0
+    for m in movimentacoes:
+        nv = str(m["nivel_combustivel"] or "").replace("%", "").strip()
+        try:
+            niveis.append(float(nv))
+        except Exception:
+            pass
+        av = (m["avaria_apontada"] or "").strip()
+        st = (m["status_liberacao"] or "").strip()
+        if st != "Liberado" or (av and av not in ("Sem avarias", "Sem avarias visuais")):
+            retidos += 1
+    nivel_medio = round(sum(niveis) / len(niveis), 0) if niveis else 84
+    kpis_portaria = {
+        "em_linha": em_linha,
+        "nivel_medio": int(nivel_medio),
+        "retidos": retidos
+    }
     
     conn.close()
-    return render_template("portaria.html", movimentacoes=movimentacoes, porteiros=porteiros)
+    return render_template("portaria.html", movimentacoes=movimentacoes, porteiros=porteiros, kpis_portaria=kpis_portaria)
 
 @app.route("/financeiro")
 def financeiro_view():
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM financeiro_integracao ORDER BY data_vencimento ASC")
+    cursor.execute("SELECT * FROM financeiro_integracao ORDER BY id DESC")
     lancamentos = cursor.fetchall()
     
     cursor.execute("""
     SELECT origem_area, tipo, SUM(valor) as total 
     FROM financeiro_integracao 
     GROUP BY origem_area, tipo
+    ORDER BY total DESC
     """)
     totais_por_origem = cursor.fetchall()
+
+    total_pagar = sum(float(l["valor"] or 0.0) for l in lancamentos if l["tipo"] == "Pagar")
+    total_receber = sum(float(l["valor"] or 0.0) for l in lancamentos if l["tipo"] == "Receber")
+    pendentes = sum(1 for l in lancamentos if l["status"] == "Pendente")
+
+    try:
+        dt30 = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
+        cursor.execute("SELECT COALESCE(SUM(valor_total), 0) FROM abastecimento_lancamentos WHERE substr(data_hora,1,10) >= ?", (dt30,))
+        diesel_mes = float(cursor.fetchone()[0] or 0.0)
+    except Exception:
+        diesel_mes = 0.0
+
+    try:
+        cursor.execute("SELECT COALESCE(SUM(receita_total), 0) FROM bilhetagem_diaria")
+        bilhetagem_7d = float(cursor.fetchone()[0] or 0.0)
+    except Exception:
+        bilhetagem_7d = 0.0
+
+    kpis = {
+        "total_pagar": round(total_pagar, 2),
+        "total_receber": round(total_receber, 2),
+        "saldo": round(total_receber - total_pagar, 2),
+        "diesel_mes": round(diesel_mes, 2),
+        "bilhetagem_7d": round(bilhetagem_7d, 2),
+        "pendentes": pendentes
+    }
     
     conn.close()
-    return render_template("financeiro.html", lancamentos=lancamentos, totais=totais_por_origem)
+    return render_template("financeiro.html", lancamentos=lancamentos, totais=totais_por_origem, kpis=kpis, pode_aprovar=user_can_approve_os(session))
+
+@app.route("/financeiro/novo", methods=["POST"])
+def financeiro_novo():
+    f = request.form
+    tipo = f.get("tipo", "Pagar")
+    origem_area = f.get("origem_area", "Garagem_Diesel")
+    descricao = (f.get("descricao") or "").strip()
+    ref_doc = (f.get("referencia_documento") or "").strip()
+    valor = _parse_float_br(f.get("valor"), 0.0)
+    venc = f.get("data_vencimento") or datetime.now().strftime("%Y-%m-%d")
+    hoje = datetime.now().strftime("%Y-%m-%d")
+    resp = session.get("user_name") or session.get("nome") or "Diretoria"
+
+    if not descricao or valor <= 0:
+        flash("Preencha descrição e valor válido para o título financeiro.", "danger")
+        return redirect(url_for("financeiro_view"))
+
+    conn = get_db()
+    conn.execute("""
+        INSERT INTO financeiro_integracao (
+            origem_area, tipo, descricao, referencia_documento, valor,
+            data_lancamento, data_vencimento, status, responsavel_aprovacao
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'Pendente', ?)
+    """, (origem_area, tipo, descricao, ref_doc, valor, hoje, venc, resp))
+    conn.commit()
+    conn.close()
+    flash(f"Título {ref_doc} ({tipo} - R$ {valor:,.2f}) lançado com sucesso!", "success")
+    return redirect(url_for("financeiro_view"))
+
+@app.route("/financeiro/status/<int:fin_id>", methods=["POST"])
+def financeiro_status(fin_id):
+    if not user_can_approve_os(session):
+        flash("Acesso restrito: apenas Diretoria/Gerência pode dar baixa ou quitar títulos.", "danger")
+        return redirect(url_for("financeiro_view"))
+    novo_status = request.form.get("novo_status", "Pago / Quitado")
+    resp = session.get("user_name") or session.get("nome") or "Diretoria"
+    conn = get_db()
+    conn.execute("UPDATE financeiro_integracao SET status = ?, responsavel_aprovacao = ? WHERE id = ?", (novo_status, resp, fin_id))
+    conn.commit()
+    conn.close()
+    flash(f"Título #{fin_id} atualizado para '{novo_status}' por {resp}.", "success")
+    return redirect(url_for("financeiro_view"))
 
 @app.route("/emails")
 def emails_view():
@@ -2007,13 +2201,51 @@ def colaboradores_view():
     cursor = conn.cursor()
     dept = request.args.get("dept", "Todos")
     
+    cursor.execute("SELECT * FROM usuarios ORDER BY departamento ASC, nome ASC")
+    todos = cursor.fetchall()
+    lista_depts = sorted(list({u["departamento"] for u in todos if u["departamento"]}))
+
     if dept != "Todos":
-        cursor.execute("SELECT * FROM usuarios WHERE departamento = ? ORDER BY nome ASC", (dept,))
+        colaboradores = [u for u in todos if u["departamento"] == dept]
     else:
-        cursor.execute("SELECT * FROM usuarios ORDER BY departamento ASC, nome ASC")
-    colaboradores = cursor.fetchall()
+        colaboradores = todos
+
+    kpis_colab = {
+        "total": len(todos),
+        "ativos": sum(1 for u in todos if (u["status"] or "") == "Ativo"),
+        "setores": len(lista_depts),
+        "operacao": sum(1 for u in todos if u["departamento"] in ("Gerente Operacional", "Tráfego", "Garagem", "Portaria", "Diretor de Operações")),
+        "oficina": sum(1 for u in todos if u["departamento"] in ("Manutenção", "Oficina"))
+    }
     conn.close()
-    return render_template("colaboradores.html", colaboradores=colaboradores, dept_sel=dept)
+    return render_template("colaboradores.html", colaboradores=colaboradores, dept_sel=dept, kpis_colab=kpis_colab, lista_depts=lista_depts)
+
+@app.route("/colaboradores/novo", methods=["POST"])
+def colaboradores_novo():
+    f = request.form
+    matricula = (f.get("matricula") or "").strip().upper()
+    nome = (f.get("nome") or "").strip()
+    departamento = (f.get("departamento") or "Garagem").strip()
+    cargo = (f.get("cargo") or "").strip()
+    email = (f.get("email") or "").strip().lower()
+    telefone = (f.get("telefone") or "").strip()
+    if not matricula or not nome or not email:
+        flash("Preencha matrícula, nome e e-mail do colaborador.", "danger")
+        return redirect(url_for("colaboradores_view"))
+    login_u = email.split("@")[0]
+    conn = get_db()
+    try:
+        conn.execute("""
+            INSERT INTO usuarios (matricula, nome, cargo, departamento, email, telefone, status, perfil_acesso, login_usuario, senha)
+            VALUES (?, ?, ?, ?, ?, ?, 'Ativo', 'Operacional', ?, '123456')
+        """, (matricula, nome, cargo, departamento, email, telefone, login_u))
+        conn.commit()
+        flash(f"Colaborador {nome} ({matricula}) cadastrado com sucesso!", "success")
+    except Exception as e:
+        flash(f"Erro ao cadastrar colaborador: {e}", "danger")
+    finally:
+        conn.close()
+    return redirect(url_for("colaboradores_view"))
 
 # ==================== ENDPOINTS DE API (AÇÕES) ====================
 
@@ -4132,6 +4364,533 @@ def abastecimento_dashboard_view():
         charts_extra=charts_extra,
         pode_aprovar=pode_aprovar,
     )
+
+
+# ==============================================================================
+# MÓDULO ENTERPRISE 1: BILHETAGEM ELETRÔNICA, IPK & MARGEM POR LINHA
+# ==============================================================================
+
+@app.route("/bilhetagem")
+def bilhetagem_view():
+    conn = get_db()
+    c = conn.cursor()
+    linha_f = (request.args.get("linha") or "Todas").strip()
+
+    c.execute("SELECT * FROM bilhetagem_diaria ORDER BY data_operacao DESC, linha_codigo ASC")
+    all_rows = [dict(r) for r in c.fetchall()]
+    linhas_disp = sorted(list({f"{r['linha_codigo']} - {r['linha_nome'].split(' - ', 1)[-1]}" for r in all_rows}))
+    linhas_cods = sorted(list({r["linha_codigo"] for r in all_rows}))
+
+    rows = [r for r in all_rows if linha_f == "Todas" or r["linha_codigo"] == linha_f]
+
+    # Custo médio de Diesel por linha nos últimos 30 dias para cruzar Receita vs Diesel
+    dt30 = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
+    diesel_por_cod = {}
+    try:
+        c.execute("""
+            SELECT i.codigo as cod, COALESCE(SUM(l.valor_total),0) as gasto, COALESCE(SUM(l.km_rodado),0) as km
+            FROM abastecimento_lancamentos l
+            LEFT JOIN abastecimento_itinerarios i ON l.itinerario_id = i.id
+            WHERE l.tipo_combustivel != 'Arla 32' AND substr(l.data_hora,1,10) >= ?
+            GROUP BY i.codigo
+        """, (dt30,))
+        for dr in c.fetchall():
+            if dr["cod"]:
+                custo_km = (float(dr["gasto"] or 0.0) / float(dr["km"] or 1.0)) if float(dr["km"] or 0.0) > 0 else 2.18
+                diesel_por_cod[str(dr["cod"])] = round(custo_km, 2)
+    except Exception:
+        pass
+
+    tot_comum = sum(int(r["pax_comum"] or 0) for r in rows)
+    tot_vt = sum(int(r["pax_vt"] or 0) for r in rows)
+    tot_est = sum(int(r["pax_estudante"] or 0) for r in rows)
+    tot_grat = sum(int(r["pax_gratuidade"] or 0) for r in rows)
+    tot_integ = sum(int(r["pax_integracao"] or 0) for r in rows)
+    tot_pax = tot_comum + tot_vt + tot_est + tot_grat + tot_integ
+    tot_km = sum(float(r["km_operado"] or 0.0) for r in rows)
+    tot_rec_tarifa = sum(float(r["receita_tarifa"] or 0.0) for r in rows)
+    tot_subsidio = sum(float(r["subsidio_municipal"] or 0.0) for r in rows)
+    tot_receita = sum(float(r["receita_total"] or 0.0) for r in rows)
+    ipk_medio = round(tot_pax / tot_km, 2) if tot_km > 0 else 0.0
+    receita_por_km = round(tot_receita / tot_km, 2) if tot_km > 0 else 0.0
+    gratuidade_pct = round((tot_grat / tot_pax) * 100.0, 1) if tot_pax > 0 else 0.0
+
+    # Agregado por Linha (Receita vs Custo Diesel Estimado -> Margem Operacional)
+    by_line = {}
+    for r in rows:
+        cod = r["linha_codigo"]
+        if cod not in by_line:
+            by_line[cod] = {
+                "codigo": cod, "nome": r["linha_nome"], "pax": 0, "grat": 0,
+                "km": 0.0, "receita_tarifa": 0.0, "subsidio": 0.0, "receita_total": 0.0
+            }
+        pax_r = int(r["pax_comum"] or 0) + int(r["pax_vt"] or 0) + int(r["pax_estudante"] or 0) + int(r["pax_gratuidade"] or 0) + int(r["pax_integracao"] or 0)
+        by_line[cod]["pax"] += pax_r
+        by_line[cod]["grat"] += int(r["pax_gratuidade"] or 0)
+        by_line[cod]["km"] += float(r["km_operado"] or 0.0)
+        by_line[cod]["receita_tarifa"] += float(r["receita_tarifa"] or 0.0)
+        by_line[cod]["subsidio"] += float(r["subsidio_municipal"] or 0.0)
+        by_line[cod]["receita_total"] += float(r["receita_total"] or 0.0)
+
+    resumo_linhas = []
+    tot_custo_diesel_est = 0.0
+    for d in by_line.values():
+        custo_km_diesel = diesel_por_cod.get(str(d["codigo"]), 2.22)
+        custo_diesel = round(d["km"] * custo_km_diesel, 2)
+        tot_custo_diesel_est += custo_diesel
+        margem = round(d["receita_total"] - custo_diesel, 2)
+        margem_pct = round((margem / d["receita_total"]) * 100.0, 1) if d["receita_total"] > 0 else 0.0
+        resumo_linhas.append({
+            **d,
+            "ipk": round(d["pax"] / d["km"], 2) if d["km"] > 0 else 0.0,
+            "rec_km": round(d["receita_total"] / d["km"], 2) if d["km"] > 0 else 0.0,
+            "custo_km_diesel": custo_km_diesel,
+            "custo_diesel": custo_diesel,
+            "margem_operacional": margem,
+            "margem_pct": margem_pct,
+        })
+    resumo_linhas.sort(key=lambda x: x["receita_total"], reverse=True)
+
+    kpis_bil = {
+        "tot_pax": tot_pax,
+        "tot_km": round(tot_km, 1),
+        "tot_rec_tarifa": round(tot_rec_tarifa, 2),
+        "tot_subsidio": round(tot_subsidio, 2),
+        "tot_receita": round(tot_receita, 2),
+        "ipk_medio": ipk_medio,
+        "receita_por_km": receita_por_km,
+        "gratuidade_pct": gratuidade_pct,
+        "custo_diesel_est": round(tot_custo_diesel_est, 2),
+        "margem_liquida": round(tot_receita - tot_custo_diesel_est, 2),
+    }
+
+    chart_bil = {
+        "linhas_labels": [f"L-{x['codigo']}" for x in resumo_linhas],
+        "linhas_receita": [round(x["receita_total"], 2) for x in resumo_linhas],
+        "linhas_diesel": [round(x["custo_diesel"], 2) for x in resumo_linhas],
+        "linhas_ipk": [x["ipk"] for x in resumo_linhas],
+        "mix_labels": ["Vale-Transporte", "Comum / Dinheiro", "Gratuidade (Idoso/PCD)", "Integração", "Estudante (50%)"],
+        "mix_values": [tot_vt, tot_comum, tot_grat, tot_integ, tot_est],
+    }
+
+    conn.close()
+    return render_template(
+        "bilhetagem.html",
+        rows=rows[:45],
+        resumo_linhas=resumo_linhas,
+        kpis_bil=kpis_bil,
+        chart_bil=chart_bil,
+        linhas_cods=linhas_cods,
+        linha_atual=linha_f,
+    )
+
+@app.route("/bilhetagem/novo", methods=["POST"])
+def bilhetagem_novo():
+    f = request.form
+    dt = f.get("data_operacao") or datetime.now().strftime("%Y-%m-%d")
+    linha_cod = (f.get("linha_codigo") or "801").strip()
+    linha_nome = (f.get("linha_nome") or f"Linha {linha_cod}").strip()
+    pax_comum = int(f.get("pax_comum") or 0)
+    pax_vt = int(f.get("pax_vt") or 0)
+    pax_est = int(f.get("pax_estudante") or 0)
+    pax_grat = int(f.get("pax_gratuidade") or 0)
+    pax_integ = int(f.get("pax_integracao") or 0)
+    km_op = _parse_float_br(f.get("km_operado"), 100.0)
+    tarifa = _parse_float_br(f.get("tarifa_media"), 5.20)
+    subsidio = _parse_float_br(f.get("subsidio_municipal"), 0.0)
+    obs = (f.get("observacoes") or "Lançamento manual validador").strip()
+
+    pagantes = pax_comum + pax_vt + (pax_est * 0.5) + (pax_integ * 0.5)
+    tot_pax = pax_comum + pax_vt + pax_est + pax_grat + pax_integ
+    rec_tar = round(pagantes * tarifa, 2)
+    rec_tot = round(rec_tar + subsidio, 2)
+    ipk = round(tot_pax / km_op, 2) if km_op > 0 else 0.0
+    reg_por = session.get("user_name") or session.get("nome") or "CCO Bilhetagem"
+
+    conn = get_db()
+    conn.execute("""
+        INSERT INTO bilhetagem_diaria (
+            data_operacao, linha_codigo, linha_nome, pax_comum, pax_vt, pax_estudante,
+            pax_gratuidade, pax_integracao, km_operado, tarifa_media, receita_tarifa,
+            subsidio_municipal, receita_total, ipk, observacoes, registrado_por
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (dt, linha_cod, linha_nome, pax_comum, pax_vt, pax_est, pax_grat, pax_integ, km_op, tarifa, rec_tar, subsidio, rec_tot, ipk, obs, reg_por))
+    conn.commit()
+    conn.close()
+    flash(f"Bilhetagem da Linha {linha_cod} ({dt}) salva: {tot_pax} pax | IPK {ipk:.2f} | Receita R$ {rec_tot:,.2f}.", "success")
+    return redirect(url_for("bilhetagem_view"))
+
+
+# ==============================================================================
+# MÓDULO ENTERPRISE 2: ESCALA DIÁRIA, ICV & LEI 13.103 (INTERJORNADA)
+# ==============================================================================
+
+@app.route("/escala")
+def escala_view():
+    conn = get_db()
+    c = conn.cursor()
+    turno_f = (request.args.get("turno") or "Todos").strip()
+
+    c.execute("SELECT * FROM escala_operacional ORDER BY data_escala DESC, hora_inicio ASC")
+    all_rows = [dict(r) for r in c.fetchall()]
+    rows = [r for r in all_rows if turno_f == "Todos" or r["turno"] == turno_f]
+
+    for r in rows:
+        prog = max(1, int(r["viagens_programadas"] or 1))
+        real = int(r["viagens_realizadas"] or 0)
+        r["icv_linha"] = round((real / prog) * 100.0, 1)
+        r["alerta_lei"] = float(r["interjornada_horas"] or 12.0) < 11.0
+
+    tot_prog = sum(int(r["viagens_programadas"] or 0) for r in rows)
+    tot_real = sum(int(r["viagens_realizadas"] or 0) for r in rows)
+    icv_geral = round((tot_real / tot_prog) * 100.0, 1) if tot_prog > 0 else 100.0
+    alertas_lei = sum(1 for r in rows if r["alerta_lei"])
+    em_op = sum(1 for r in rows if r["status_escala"] in ("Em Operação", "Concluída"))
+
+    kpis_esc = {
+        "total_escalas": len(rows),
+        "em_operacao": em_op,
+        "viagens_programadas": tot_prog,
+        "viagens_realizadas": tot_real,
+        "icv_geral": icv_geral,
+        "alertas_lei": alertas_lei,
+    }
+    conn.close()
+    return render_template("escala.html", escalas=rows, kpis_esc=kpis_esc, turno_atual=turno_f)
+
+@app.route("/escala/novo", methods=["POST"])
+def escala_novo():
+    f = request.form
+    data_esc = f.get("data_escala") or datetime.now().strftime("%Y-%m-%d")
+    turno = f.get("turno") or "1º Turno (Manhã)"
+    linha = (f.get("linha") or "").strip()
+    prefixo = (f.get("prefixo_veiculo") or "").strip()
+    motorista = (f.get("motorista_nome") or "").strip()
+    matricula = (f.get("matricula") or "MOT-0000").strip()
+    h_ini = f.get("hora_inicio") or "05:00"
+    h_fim = f.get("hora_fim") or "13:10"
+    v_prog = int(f.get("viagens_programadas") or 8)
+    v_real = int(f.get("viagens_realizadas") or 8)
+    interj = _parse_float_br(f.get("interjornada_horas"), 12.0)
+    obs = (f.get("observacoes") or "").strip()
+
+    status_esc = "Alerta Interjornada" if interj < 11.0 else (f.get("status_escala") or "Programado")
+    if interj < 11.0 and "LEI 13.103" not in obs.upper():
+        obs = f"ATENÇÃO LEI 13.103: Descanso ({interj:.1f}h) abaixo das 11h obrigatórias! {obs}".strip()
+
+    conn = get_db()
+    conn.execute("""
+        INSERT INTO escala_operacional (
+            data_escala, turno, linha, prefixo_veiculo, motorista_nome, matricula,
+            hora_inicio, hora_fim, viagens_programadas, viagens_realizadas,
+            interjornada_horas, status_escala, observacoes
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (data_esc, turno, linha, prefixo, motorista, matricula, h_ini, h_fim, v_prog, v_real, interj, status_esc, obs))
+    conn.commit()
+    conn.close()
+    if interj < 11.0:
+        flash(f"Escala registrada com ALERTA LEI 13.103 ({motorista} com apenas {interj:.1f}h de descanso).", "danger")
+    else:
+        flash(f"Escala de {motorista} no Carro {prefixo} ({linha}) cadastrada com sucesso!", "success")
+    return redirect(url_for("escala_view"))
+
+@app.route("/escala/status/<int:esc_id>", methods=["POST"])
+def escala_status(esc_id):
+    novo_st = request.form.get("status_escala", "Concluída")
+    v_real = request.form.get("viagens_realizadas")
+    conn = get_db()
+    if v_real is not None and str(v_real).strip() != "":
+        conn.execute("UPDATE escala_operacional SET status_escala = ?, viagens_realizadas = ? WHERE id = ?", (novo_st, int(v_real), esc_id))
+    else:
+        conn.execute("UPDATE escala_operacional SET status_escala = ? WHERE id = ?", (novo_st, esc_id))
+    conn.commit()
+    conn.close()
+    flash(f"Escala #{esc_id} atualizada para '{novo_st}'.", "success")
+    return redirect(url_for("escala_view"))
+
+
+# ==============================================================================
+# MÓDULO ENTERPRISE 3: PNEUS (Nº DE FOGO / SULCO) & ALMOXARIFADO DE PEÇAS
+# ==============================================================================
+
+@app.route("/pneus-pecas")
+def pneus_pecas_view():
+    conn = get_db()
+    c = conn.cursor()
+    aba = request.args.get("aba", "pneus")
+
+    c.execute("SELECT * FROM pneus_frota ORDER BY sulco_mm ASC, numero_fogo ASC")
+    pneus = [dict(r) for r in c.fetchall()]
+    for p in pneus:
+        km = float(p["km_rodado"] or 0.0)
+        custo = float(p["custo_acumulado"] or 0.0)
+        p["custo_km"] = round(custo / km, 4) if km > 0 else 0.0
+        p["critico"] = float(p["sulco_mm"] or 0.0) <= 3.0
+
+    c.execute("SELECT * FROM estoque_pecas ORDER BY (quantidade_atual <= estoque_minimo) DESC, descricao ASC")
+    pecas = [dict(r) for r in c.fetchall()]
+    for pc in pecas:
+        pc["valor_total"] = round(float(pc["quantidade_atual"] or 0) * float(pc["valor_unitario"] or 0.0), 2)
+        pc["baixo"] = int(pc["quantidade_atual"] or 0) <= int(pc["estoque_minimo"] or 0)
+
+    pneus_criticos = sum(1 for p in pneus if p["critico"])
+    pecas_baixas = sum(1 for pc in pecas if pc["baixo"])
+    valor_estoque = round(sum(pc["valor_total"] for pc in pecas), 2)
+    custo_km_pneus = [p["custo_km"] for p in pneus if p["custo_km"] > 0]
+    custo_medio_km_pneu = round(sum(custo_km_pneus) / len(custo_km_pneus), 4) if custo_km_pneus else 0.0
+
+    kpis_pp = {
+        "total_pneus": len(pneus),
+        "pneus_criticos": pneus_criticos,
+        "custo_medio_km_pneu": custo_medio_km_pneu,
+        "total_pecas": len(pecas),
+        "pecas_baixas": pecas_baixas,
+        "valor_estoque": valor_estoque,
+    }
+    conn.close()
+    return render_template("pneus_pecas.html", pneus=pneus, pecas=pecas, kpis_pp=kpis_pp, aba_ativa=aba)
+
+@app.route("/pneus/novo", methods=["POST"])
+def pneus_novo():
+    f = request.form
+    num_fogo = (f.get("numero_fogo") or "").strip().upper()
+    marca = (f.get("marca_modelo") or "").strip()
+    medida = (f.get("medida") or "275/80 R22.5").strip()
+    dot = (f.get("dot") or "2026").strip()
+    prefixo = (f.get("prefixo_veiculo") or "").strip()
+    eixo = (f.get("posicao_eixo") or "Dianteiro Esquerdo").strip()
+    vida = (f.get("vida_atual") or "1ª Vida (Novo)").strip()
+    sulco = _parse_float_br(f.get("sulco_mm"), 14.0)
+    km = _parse_float_br(f.get("km_rodado"), 0.0)
+    custo = _parse_float_br(f.get("custo_acumulado"), 2600.0)
+    st = "Troca Urgente" if sulco <= 3.0 else ("Atenção Sulco" if sulco <= 4.5 else "Rodando")
+    hoje = datetime.now().strftime("%Y-%m-%d")
+
+    conn = get_db()
+    try:
+        conn.execute("""
+            INSERT INTO pneus_frota (
+                numero_fogo, marca_modelo, medida, dot, prefixo_veiculo, posicao_eixo,
+                vida_atual, sulco_mm, km_rodado, custo_acumulado, status, ultima_inspecao
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (num_fogo, marca, medida, dot, prefixo, eixo, vida, sulco, km, custo, st, hoje))
+        conn.commit()
+        flash(f"Pneu {num_fogo} ({marca}) cadastrado no Carro {prefixo}!", "success")
+    except Exception as e:
+        flash(f"Erro ao cadastrar pneu: {e}", "danger")
+    finally:
+        conn.close()
+    return redirect(url_for("pneus_pecas_view", aba="pneus"))
+
+@app.route("/pneus/recapar/<int:pneu_id>", methods=["POST"])
+def pneus_recapar(pneu_id):
+    f = request.form
+    novo_sulco = _parse_float_br(f.get("sulco_mm"), 13.0)
+    nova_vida = (f.get("vida_atual") or "1ª Recapagem").strip()
+    custo_add = _parse_float_br(f.get("custo_adicional"), 0.0)
+    novo_status = (f.get("status") or ("Troca Urgente" if novo_sulco <= 3.0 else "Rodando")).strip()
+    hoje = datetime.now().strftime("%Y-%m-%d")
+
+    conn = get_db()
+    conn.execute("""
+        UPDATE pneus_frota
+        SET sulco_mm = ?, vida_atual = ?, custo_acumulado = custo_acumulado + ?, status = ?, ultima_inspecao = ?
+        WHERE id = ?
+    """, (novo_sulco, nova_vida, custo_add, novo_status, hoje, pneu_id))
+    conn.commit()
+    conn.close()
+    flash(f"Inspeção / recapagem do pneu #{pneu_id} atualizada (Sulco {novo_sulco:.1f}mm - {novo_status}).", "success")
+    return redirect(url_for("pneus_pecas_view", aba="pneus"))
+
+@app.route("/pecas/novo", methods=["POST"])
+def pecas_novo():
+    f = request.form
+    codigo = (f.get("codigo") or "").strip().upper()
+    descricao = (f.get("descricao") or "").strip()
+    categoria = (f.get("categoria") or "Motor & Injeção").strip()
+    unidade = (f.get("unidade") or "UN").strip()
+    qtd = int(f.get("quantidade_atual") or 0)
+    minimo = int(f.get("estoque_minimo") or 5)
+    valor = _parse_float_br(f.get("valor_unitario"), 0.0)
+    fornecedor = (f.get("fornecedor") or "").strip()
+    local = (f.get("localizacao_prateleira") or "").strip()
+    hoje = datetime.now().strftime("%Y-%m-%d")
+
+    conn = get_db()
+    try:
+        conn.execute("""
+            INSERT INTO estoque_pecas (
+                codigo, descricao, categoria, unidade, quantidade_atual, estoque_minimo,
+                valor_unitario, fornecedor, localizacao_prateleira, ultima_atualizacao
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (codigo, descricao, categoria, unidade, qtd, minimo, valor, fornecedor, local, hoje))
+        conn.commit()
+        flash(f"Peça {codigo} - {descricao} cadastrada no almoxarifado!", "success")
+    except Exception as e:
+        flash(f"Erro ao cadastrar peça: {e}", "danger")
+    finally:
+        conn.close()
+    return redirect(url_for("pneus_pecas_view", aba="pecas"))
+
+@app.route("/pecas/movimentar/<int:peca_id>", methods=["POST"])
+def pecas_movimentar(peca_id):
+    f = request.form
+    tipo = f.get("tipo_mov", "entrada")
+    qtd = max(1, int(f.get("quantidade") or 1))
+    delta = qtd if tipo == "entrada" else -qtd
+    hoje = datetime.now().strftime("%Y-%m-%d")
+
+    conn = get_db()
+    conn.execute("""
+        UPDATE estoque_pecas
+        SET quantidade_atual = MAX(0, quantidade_atual + ?), ultima_atualizacao = ?
+        WHERE id = ?
+    """, (delta, hoje, peca_id))
+    conn.commit()
+    conn.close()
+    flash(f"Movimentação ({'Entrada' if tipo == 'entrada' else 'Saída OS'} de {qtd} un.) registrada no almoxarifado!", "success")
+    return redirect(url_for("pneus_pecas_view", aba="pecas"))
+
+
+# ==============================================================================
+# MÓDULO ENTERPRISE 4: COMPLIANCE LEGAL (CNH/TOXICOLÓGICO/TACÓGRAFO) & MULTAS
+# ==============================================================================
+
+@app.route("/compliance")
+def compliance_view():
+    conn = get_db()
+    c = conn.cursor()
+    aba = request.args.get("aba", "documentos")
+    hoje = datetime.now().date()
+
+    c.execute("SELECT * FROM compliance_documentos ORDER BY data_vencimento ASC")
+    docs = [dict(r) for r in c.fetchall()]
+    vencidos = 0
+    vence_30d = 0
+    regulares = 0
+    for d in docs:
+        dt_v = parse_date_safe(d["data_vencimento"])
+        if dt_v:
+            diff = (dt_v.date() - hoje).days
+        else:
+            diff = 999
+        d["dias_restantes"] = diff
+        if diff < 0:
+            d["semaforo"] = "Vencido"
+            vencidos += 1
+        elif diff <= 30:
+            d["semaforo"] = "Vence <= 30d"
+            vence_30d += 1
+        else:
+            d["semaforo"] = "Regular"
+            regulares += 1
+
+    c.execute("SELECT * FROM multas_infracoes ORDER BY data_infracao DESC")
+    multas = [dict(r) for r in c.fetchall()]
+    aguardando_ind = sum(1 for m in multas if m["status"] == "Aguardando Indicação")
+    total_multas_rs = round(sum(float(m["valor_multa"] or 0.0) for m in multas if m["status"] != "Pago / Baixado"), 2)
+    total_pontos = sum(int(m["pontos_cnh"] or 0) for m in multas if m["status"] != "Pago / Baixado")
+
+    kpis_comp = {
+        "total_docs": len(docs),
+        "vencidos": vencidos,
+        "vence_30d": vence_30d,
+        "regulares": regulares,
+        "total_multas": len(multas),
+        "aguardando_ind": aguardando_ind,
+        "total_multas_rs": total_multas_rs,
+        "total_pontos": total_pontos,
+    }
+    conn.close()
+    return render_template(
+        "compliance.html",
+        docs=docs,
+        multas=multas,
+        kpis_comp=kpis_comp,
+        aba_ativa=aba,
+        pode_aprovar=user_can_approve_os(session),
+    )
+
+@app.route("/compliance/doc/novo", methods=["POST"])
+def compliance_doc_novo():
+    f = request.form
+    tipo_ent = f.get("tipo_entidade") or "Motorista"
+    ent_nome = (f.get("entidade_nome") or "").strip()
+    ident = (f.get("identificador") or "").strip()
+    tipo_doc = (f.get("tipo_documento") or "").strip()
+    num_doc = (f.get("numero_doc") or "").strip()
+    dt_emi = f.get("data_emissao") or datetime.now().strftime("%Y-%m-%d")
+    dt_venc = f.get("data_vencimento") or datetime.now().strftime("%Y-%m-%d")
+    orgao = (f.get("orgao_emissor") or "").strip()
+    obs = (f.get("observacoes") or "").strip()
+
+    conn = get_db()
+    conn.execute("""
+        INSERT INTO compliance_documentos (
+            tipo_entidade, entidade_nome, identificador, tipo_documento, numero_doc,
+            data_emissao, data_vencimento, orgao_emissor, observacoes
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (tipo_ent, ent_nome, ident, tipo_doc, num_doc, dt_emi, dt_venc, orgao, obs))
+    conn.commit()
+    conn.close()
+    flash(f"Documento '{tipo_doc}' de {ent_nome} registrado no semáforo legal!", "success")
+    return redirect(url_for("compliance_view", aba="documentos"))
+
+@app.route("/compliance/multa/novo", methods=["POST"])
+def compliance_multa_novo():
+    f = request.form
+    auto = (f.get("auto_infracao") or "").strip().upper()
+    orgao = (f.get("orgao") or "DETRAN-SP").strip()
+    tipo_inf = (f.get("tipo_infracao") or "Trânsito").strip()
+    dt_inf = f.get("data_infracao") or datetime.now().strftime("%Y-%m-%d")
+    prazo = f.get("prazo_indicacao") or (datetime.now() + timedelta(days=15)).strftime("%Y-%m-%d")
+    prefixo = (f.get("prefixo_veiculo") or "").strip()
+    linha = (f.get("linha") or "").strip()
+    mot = (f.get("motorista_nome") or "").strip()
+    desc = (f.get("descricao") or "").strip()
+    valor = _parse_float_br(f.get("valor_multa"), 0.0)
+    pontos = int(f.get("pontos_cnh") or 0)
+
+    conn = get_db()
+    try:
+        conn.execute("""
+            INSERT INTO multas_infracoes (
+                auto_infracao, orgao, tipo_infracao, data_infracao, prazo_indicacao,
+                prefixo_veiculo, linha, motorista_nome, descricao, valor_multa, pontos_cnh,
+                condutor_indicado, status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Não', 'Aguardando Indicação')
+        """, (auto, orgao, tipo_inf, dt_inf, prazo, prefixo, linha, mot, desc, valor, pontos))
+        conn.commit()
+        flash(f"Auto de Infração {auto} (Carro {prefixo} - R$ {valor:,.2f}) registrado!", "success")
+    except Exception as e:
+        flash(f"Erro ao registrar multa/AIT: {e}", "danger")
+    finally:
+        conn.close()
+    return redirect(url_for("compliance_view", aba="multas"))
+
+@app.route("/compliance/multa/decidir/<int:multa_id>", methods=["POST"])
+def compliance_multa_decidir(multa_id):
+    if not user_can_approve_os(session):
+        flash("Acesso restrito: apenas Diretoria ou Gerência pode decidir sobre multas e autos.", "danger")
+        return redirect(url_for("compliance_view", aba="multas"))
+
+    f = request.form
+    novo_st = f.get("status") or "Condutor Indicado"
+    cond_ind = "Sim" if novo_st in ("Condutor Indicado", "Em Recurso", "Pago / Baixado") else "Não"
+    parecer = (f.get("parecer_diretoria") or "").strip()
+    gestor = session.get("user_name") or session.get("nome") or "Diretoria"
+    agora = datetime.now().strftime("%Y-%m-%d %H:%M")
+
+    conn = get_db()
+    conn.execute("""
+        UPDATE multas_infracoes
+        SET status = ?, condutor_indicado = ?, parecer_diretoria = ?, gestor_decisor = ?, data_decisao = ?
+        WHERE id = ?
+    """, (novo_st, cond_ind, parecer, gestor, agora, multa_id))
+    conn.commit()
+    conn.close()
+    flash(f"Decisão gerencial registrada no Auto #{multa_id} ({novo_st}).", "success")
+    return redirect(url_for("compliance_view", aba="multas"))
 
 if __name__ == "__main__":
     print("🚀 Iniciando CRM & Service Desk Transporte Urbano na porta 5700...")
