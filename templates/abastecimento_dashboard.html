@@ -1,0 +1,857 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard Estratégico de Abastecimento | Diretoria Expresso Planalto{% endblock %}
+{% block page_breadcrumb %}Abastecimento / Dashboard Executivo{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  /* ==========================================================================
+     DASHBOARD ESTRATÉGICO DE ABASTECIMENTO — VISÃO DIRETORIA
+     ========================================================================== */
+
+  .dash-bar-controls {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+  }
+  .dash-pills { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .dash-pill {
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-decoration: none;
+    color: #475569;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    transition: all 0.15s ease;
+  }
+  .dash-pill:hover { background: #f1f5f9; color: #0f172a; }
+  .dash-pill.active { background: #0f172a; color: #ffffff !important; border-color: #0f172a; }
+
+  /* BLOCO 1: 4 SUPER CARDS TEMPORAIS (DIA / SEMANA / MÊS vs ANT / PROJEÇÃO) */
+  .temporal-grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 1250px) { .temporal-grid-4 { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 700px) { .temporal-grid-4 { grid-template-columns: 1fr; } }
+
+  .t-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 11px;
+    padding: 16px 18px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+  }
+  .t-card.t-card-dark {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #ffffff;
+    border-color: rgba(56, 189, 248, 0.35);
+  }
+  .t-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .t-tag {
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 3px 8px;
+    border-radius: 5px;
+  }
+  .t-main-litros { font-size: 25px; font-weight: 900; line-height: 1.1; }
+  .t-main-reais { font-size: 14px; font-weight: 800; margin-top: 3px; }
+  .t-divider { height: 1px; background: rgba(148, 163, 184, 0.25); margin: 10px 0 8px; }
+  .t-footer { font-size: 11px; display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+  .delta-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 800;
+  }
+  .delta-up { background: #fee2e2; color: #b91c1c; }
+  .delta-down { background: #dcfce7; color: #15803d; }
+  .delta-flat { background: #f1f5f9; color: #475569; }
+  .t-card-dark .delta-up { background: rgba(239, 68, 68, 0.25); color: #fca5a5; }
+  .t-card-dark .delta-down { background: rgba(16, 185, 129, 0.25); color: #6ee7b7; }
+
+  /* BLOCO 2: 4 CARDS CAMPEÕES (CARRO / LINHA / MOTORISTA / APONTADOR) */
+  .champions-grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 1250px) { .champions-grid-4 { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 700px) { .champions-grid-4 { grid-template-columns: 1fr; } }
+
+  .champ-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 14px 16px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
+  }
+  .champ-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .champ-ico {
+    width: 38px; height: 38px; border-radius: 9px;
+    display: grid; place-items: center; font-size: 16px; flex-shrink: 0;
+  }
+  .champ-eyebrow { font-size: 10px; font-weight: 800; text-transform: uppercase; color: #64748b; letter-spacing: 0.4px; }
+  .champ-name { font-size: 14px; font-weight: 800; color: #0f172a; line-height: 1.2; }
+  .champ-metrics { display: flex; justify-content: space-between; align-items: baseline; margin-top: 6px; padding-top: 8px; border-top: 1px dashed #e2e8f0; }
+  .champ-litros { font-size: 17px; font-weight: 900; color: #0284c7; }
+  .champ-sub { font-size: 11px; color: #475569; font-weight: 600; }
+
+  /* BLOCO 3: 6 MINI KPIS DE GOVERNANÇA DIRETORIA */
+  .gov-strip-6 {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 1300px) { .gov-strip-6 { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 700px) { .gov-strip-6 { grid-template-columns: repeat(2, 1fr); } }
+
+  .gov-mini {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 11px 13px;
+  }
+  .gov-mini-label { font-size: 10px; font-weight: 800; text-transform: uppercase; color: #64748b; }
+  .gov-mini-val { font-size: 17px; font-weight: 800; color: #0f172a; margin-top: 2px; }
+  .gov-mini-sub { font-size: 10.5px; color: #64748b; margin-top: 2px; }
+
+  /* GRÁFICOS & PAINÉIS */
+  .charts-row-2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .charts-row-3 { display: grid; grid-template-columns: 1.1fr 1.1fr 0.8fr; gap: 16px; margin-bottom: 18px; }
+  .tables-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px; }
+  @media (max-width: 1150px) {
+    .charts-row-2, .charts-row-3, .tables-row-2 { grid-template-columns: 1fr; }
+  }
+
+  .d-panel {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+    margin-bottom: 16px;
+  }
+  .d-panel-head {
+    padding: 13px 18px;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .d-panel-title { font-size: 13.5px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 8px; }
+  .d-panel-body { padding: 16px 18px; }
+
+  .d-table { width: 100%; border-collapse: collapse; }
+  .d-table th {
+    background: #0f172a;
+    color: #f8fafc;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    padding: 10px 12px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .d-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 12px;
+    color: #334155;
+    vertical-align: middle;
+  }
+  .d-table tbody tr:hover td { background: #f8fafc; }
+
+  .bar-share-track { width: 70px; height: 6px; background: #e2e8f0; border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
+  .bar-share-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #0284c7, #38bdf8); }
+
+  @media print {
+    .sidebar, .topbar, .oficina-view-switcher, .dash-bar-controls, .no-print { display: none !important; }
+    .main-shell, .main-content { margin: 0 !important; padding: 0 !important; width: 100% !important; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- HEADING + SELETOR DE VISÃO (IGUAL À OFICINA) -->
+<div class="page-heading" style="margin-bottom: 16px;">
+  <div>
+    <div class="eyebrow"><i class="fa-solid fa-chart-pie"></i> INTELIGÊNCIA EXECUTIVA DE COMBUSTÍVEL · DIRETORIA EXPRESSO PLANALTO</div>
+    <h1 style="font-size: 22px; margin: 3px 0 4px;">Dashboard Estratégico de Abastecimento</h1>
+    <p style="font-size: 12.5px; margin: 0; color: #475569;">
+      Controle absoluto por Dia, Semana, Mês vs Mês Anterior, Evolução Mês a Mês, Projeção Mensal, Linhas, Carros e Condutores.
+    </p>
+  </div>
+
+  <!-- SELETOR DE VISÃO (OPERACIONAL VS DASHBOARD ESTRATÉGICO) -->
+  <div class="oficina-view-switcher">
+    <a href="{{ url_for('abastecimento_view') }}" class="oficina-view-btn">
+      <i class="fa-solid fa-gas-pump"></i> Visão Operacional & Lançamentos
+    </a>
+    <a href="{{ url_for('abastecimento_dashboard_view', mes_ref=mes_ref, escopo=escopo) }}" class="oficina-view-btn active">
+      <i class="fa-solid fa-chart-line"></i> Dashboard Estratégico Diretoria
+    </a>
+  </div>
+</div>
+
+<!-- CONTROLES DE MÊS DE REFERÊNCIA & ESCOPO DOS RANKINGS -->
+<div class="dash-bar-controls">
+  <div class="dash-pills">
+    <span style="font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase; margin-right: 4px;">
+      <i class="fa-solid fa-sliders"></i> Escopo dos Rankings:
+    </span>
+    <a href="/abastecimento/dashboard?mes_ref={{ mes_ref }}&escopo=dia" class="dash-pill {% if escopo == 'dia' %}active{% endif %}">Hoje (Dia)</a>
+    <a href="/abastecimento/dashboard?mes_ref={{ mes_ref }}&escopo=semana" class="dash-pill {% if escopo == 'semana' %}active{% endif %}">Semana (7d)</a>
+    <a href="/abastecimento/dashboard?mes_ref={{ mes_ref }}&escopo=mes_ref" class="dash-pill {% if escopo == 'mes_ref' %}active{% endif %}">Mês {{ kpi_mes.mes_label }}</a>
+    <a href="/abastecimento/dashboard?mes_ref={{ mes_ref }}&escopo=todos" class="dash-pill {% if escopo == 'todos' %}active{% endif %}">Todo Histórico (6 Meses)</a>
+  </div>
+
+  <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+    <form method="GET" action="/abastecimento/dashboard" style="display: inline-flex; align-items: center; gap: 6px;">
+      <input type="hidden" name="escopo" value="{{ escopo }}">
+      <label style="font-size: 11px; font-weight: 700; color: #64748b;">Mês Comparativo:</label>
+      <select name="mes_ref" onchange="this.form.submit()"
+        style="padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 12px; font-weight: 700; color: #0f172a; background: #f8fafc;">
+        {% for ym in meses_disp %}
+        <option value="{{ ym }}" {% if ym == mes_ref %}selected{% endif %}>{{ ym[5:7] }}/{{ ym[:4] }}</option>
+        {% endfor %}
+      </select>
+    </form>
+
+    <a href="/abastecimento/exportar?periodo=todos"
+      style="background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; padding: 6px 12px; border-radius: 7px; font-size: 11.5px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;">
+      <i class="fa-solid fa-file-excel" style="color: #059669;"></i> Excel/CSV
+    </a>
+    <button onclick="window.print()"
+      style="background: #0f172a; color: #ffffff; border: none; padding: 6px 12px; border-radius: 7px; font-size: 11.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;">
+      <i class="fa-solid fa-print"></i> Imprimir / PDF
+    </button>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     BLOCO 1: DIA | SEMANA | MÊS vs MÊS ANTERIOR | PROJEÇÃO DO MÊS
+     ========================================================================== -->
+<div class="temporal-grid-4">
+  <!-- 1. HOJE (DIA) -->
+  <div class="t-card" style="border-top: 4px solid #0284c7;">
+    <div class="t-top">
+      <span class="t-tag" style="background: #e0f2fe; color: #0369a1;"><i class="fa-regular fa-sun"></i> Hoje (Dia)</span>
+      <span style="font-size: 11px; color: #64748b; font-weight: 700;">{{ kpi_dia.qtd }} abast.</span>
+    </div>
+    <div class="t-main-litros" style="color: #0f172a;">{{ kpi_dia.litros_diesel }} L</div>
+    <div class="t-main-reais" style="color: #0284c7;">R$ {{ kpi_dia.gasto_total|moeda }}</div>
+    <div class="t-divider"></div>
+    <div class="t-footer">
+      <span style="color: #64748b;">Média: <strong>{{ kpi_dia.media_kml }} km/L</strong></span>
+      <span class="delta-chip {% if kpi_dia.var_litros_pct > 0 %}delta-up{% elif kpi_dia.var_litros_pct < 0 %}delta-down{% else %}delta-flat{% endif %}">
+        {% if kpi_dia.var_litros_pct > 0 %}+{% endif %}{{ kpi_dia.var_litros_pct }}% vs ontem
+      </span>
+    </div>
+  </div>
+
+  <!-- 2. SEMANA (7 DIAS vs 7 DIAS ANT) -->
+  <div class="t-card" style="border-top: 4px solid #7c3aed;">
+    <div class="t-top">
+      <span class="t-tag" style="background: #f3e8ff; color: #6d28d9;"><i class="fa-solid fa-calendar-week"></i> Semana (7 dias)</span>
+      <span style="font-size: 11px; color: #64748b; font-weight: 700;">{{ kpi_semana.qtd }} abast.</span>
+    </div>
+    <div class="t-main-litros" style="color: #0f172a;">{{ kpi_semana.litros_diesel }} L</div>
+    <div class="t-main-reais" style="color: #7c3aed;">R$ {{ kpi_semana.gasto_total|moeda }}</div>
+    <div class="t-divider"></div>
+    <div class="t-footer">
+      <span style="color: #64748b;">Sem. Ant: <strong>{{ kpi_semana.ant_litros }} L</strong></span>
+      <span class="delta-chip {% if kpi_semana.var_litros_pct > 0 %}delta-up{% elif kpi_semana.var_litros_pct < 0 %}delta-down{% else %}delta-flat{% endif %}">
+        {% if kpi_semana.var_litros_pct > 0 %}+{% endif %}{{ kpi_semana.var_litros_pct }}% vol.
+      </span>
+    </div>
+  </div>
+
+  <!-- 3. MÊS SELECIONADO VS MÊS ANTERIOR -->
+  <div class="t-card" style="border-top: 4px solid #059669;">
+    <div class="t-top">
+      <span class="t-tag" style="background: #ecfdf5; color: #047857;"><i class="fa-solid fa-calendar-days"></i> Mês {{ kpi_mes.mes_label }} vs {{ kpi_mes.mes_ant_label }}</span>
+      <span style="font-size: 11px; color: #64748b; font-weight: 700;">{{ kpi_mes.qtd }} abast.</span>
+    </div>
+    <div class="t-main-litros" style="color: #0f172a;">{{ kpi_mes.litros_diesel }} L</div>
+    <div class="t-main-reais" style="color: #059669;">R$ {{ kpi_mes.gasto_total|moeda }} <span style="font-size: 11px; color: #64748b; font-weight: 600;">({{ kpi_mes.media_kml }} km/L)</span></div>
+    <div class="t-divider"></div>
+    <div class="t-footer">
+      <span style="color: #64748b;">Ant ({{ kpi_mes.mes_ant_label }}): <strong>{{ kpi_mes.ant_litros }} L</strong> · R$ {{ kpi_mes.ant_gasto|moeda }}</span>
+      <span class="delta-chip {% if kpi_mes.var_litros_pct > 0 %}delta-up{% elif kpi_mes.var_litros_pct < 0 %}delta-down{% else %}delta-flat{% endif %}">
+        {% if kpi_mes.var_litros_pct > 0 %}+{% endif %}{{ kpi_mes.var_litros_pct }}% {% if kpi_mes.is_em_andamento %}proj.{% else %}MoM{% endif %}
+      </span>
+    </div>
+  </div>
+
+  <!-- 4. PROJEÇÃO DE FECHAMENTO DO MÊS ATUAL -->
+  <div class="t-card t-card-dark">
+    <div class="t-top">
+      <span class="t-tag" style="background: rgba(56, 189, 248, 0.22); color: #38bdf8;"><i class="fa-solid fa-wand-magic-sparkles"></i> Projeção Mês {{ kpi_projecao.mes_label }}</span>
+      <span style="font-size: 10.5px; color: #94a3b8; font-weight: 700;">Dia {{ kpi_projecao.dia_atual }}/{{ kpi_projecao.dias_mes }}</span>
+    </div>
+    <div class="t-main-litros" style="color: #ffffff;">{{ kpi_projecao.proj_litros }} L</div>
+    <div class="t-main-reais" style="color: #34d399;">R$ {{ kpi_projecao.proj_gasto|moeda }} <span style="font-size: 11px; color: #94a3b8; font-weight: 500;">({{ kpi_projecao.media_diaria_litros }} L/dia)</span></div>
+    <div class="t-divider"></div>
+    <div class="t-footer">
+      <span style="color: #cbd5e1;">vs {{ kpi_projecao.mes_ant_label }} ({{ kpi_projecao.ant_litros }} L)</span>
+      <span class="delta-chip {% if kpi_projecao.var_litros_vs_ant > 0 %}delta-up{% else %}delta-down{% endif %}">
+        {% if kpi_projecao.var_litros_vs_ant > 0 %}+{% endif %}{{ kpi_projecao.var_litros_vs_ant }}% L
+      </span>
+    </div>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     BLOCO 2: DESTAQUES EXECUTIVOS ("QUEM E O QUE MAIS ABASTECEU" — {{ escopo_label }})
+     ========================================================================== -->
+<div style="font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
+  <i class="fa-solid fa-trophy" style="color: #f59e0b;"></i> Líderes de Consumo no Escopo Ativo: <span style="color: #0f172a;">{{ escopo_label }}</span>
+</div>
+
+<div class="champions-grid-4">
+  <!-- CARRO QUE MAIS ABASTECEU -->
+  <div class="champ-card" style="border-left: 4px solid #0284c7;">
+    <div class="champ-head">
+      <div class="champ-ico" style="background: #e0f2fe; color: #0284c7;"><i class="fa-solid fa-bus"></i></div>
+      <div>
+        <div class="champ-eyebrow">Carro que Mais Abasteceu</div>
+        <div class="champ-name">{% if top_carro %}Carro {{ top_carro.prefixo }} · {{ top_carro.placa }}{% else %}Sem dados{% endif %}</div>
+      </div>
+    </div>
+    {% if top_carro %}
+    <div class="champ-metrics">
+      <div class="champ-litros">{{ top_carro.litros }} L <span style="font-size: 11px; color: #64748b;">({{ top_carro.share_pct }}%)</span></div>
+      <div class="champ-sub">R$ {{ top_carro.gasto|moeda }}</div>
+    </div>
+    <div style="font-size: 10.5px; color: #64748b; margin-top: 4px;">
+      {{ top_carro.qtd }} abast. · Média <strong>{{ top_carro.media_kml }} km/L</strong> · R$ {{ top_carro.custo_km|moeda }}/km
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- LINHA QUE MAIS ABASTECEU -->
+  <div class="champ-card" style="border-left: 4px solid #7c3aed;">
+    <div class="champ-head">
+      <div class="champ-ico" style="background: #f3e8ff; color: #7c3aed;"><i class="fa-solid fa-route"></i></div>
+      <div>
+        <div class="champ-eyebrow">Linha que Mais Abasteceu</div>
+        <div class="champ-name">{% if top_linha %}{{ top_linha.nome[:34] }}{% else %}Sem dados{% endif %}</div>
+      </div>
+    </div>
+    {% if top_linha %}
+    <div class="champ-metrics">
+      <div class="champ-litros" style="color: #7c3aed;">{{ top_linha.litros }} L <span style="font-size: 11px; color: #64748b;">({{ top_linha.share_pct }}%)</span></div>
+      <div class="champ-sub">R$ {{ top_linha.gasto|moeda }}</div>
+    </div>
+    <div style="font-size: 10.5px; color: #64748b; margin-top: 4px;">
+      {{ top_linha.qtd }} abast. · R$ {{ top_linha.custo_viagem|moeda }}/viagem · {{ top_linha.media_kml }} km/L
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- MOTORISTA QUE MAIS ABASTECEU -->
+  <div class="champ-card" style="border-left: 4px solid #059669;">
+    <div class="champ-head">
+      <div class="champ-ico" style="background: #ecfdf5; color: #059669;"><i class="fa-solid fa-id-badge"></i></div>
+      <div>
+        <div class="champ-eyebrow">Motorista que Mais Abasteceu</div>
+        <div class="champ-name">{% if top_motorista %}{{ top_motorista.nome }}{% else %}Sem dados{% endif %}</div>
+      </div>
+    </div>
+    {% if top_motorista %}
+    <div class="champ-metrics">
+      <div class="champ-litros" style="color: #059669;">{{ top_motorista.litros }} L <span style="font-size: 11px; color: #64748b;">({{ top_motorista.share_pct }}%)</span></div>
+      <div class="champ-sub">R$ {{ top_motorista.gasto|moeda }}</div>
+    </div>
+    <div style="font-size: 10.5px; color: #64748b; margin-top: 4px;">
+      {{ top_motorista.qtd }} abast. · Média <strong>{{ top_motorista.media_kml }} km/L</strong> · Carros: {{ top_motorista.carros }}
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- APONTADOR / FRENTISTA QUE MAIS ABASTECEU -->
+  <div class="champ-card" style="border-left: 4px solid #d97706;">
+    <div class="champ-head">
+      <div class="champ-ico" style="background: #fef3c7; color: #d97706;"><i class="fa-solid fa-user-check"></i></div>
+      <div>
+        <div class="champ-eyebrow">Apontador que Mais Lançou</div>
+        <div class="champ-name">{% if top_apontador %}{{ top_apontador.nome }}{% else %}Sem dados{% endif %}</div>
+      </div>
+    </div>
+    {% if top_apontador %}
+    <div class="champ-metrics">
+      <div class="champ-litros" style="color: #d97706;">{{ top_apontador.litros }} L <span style="font-size: 11px; color: #64748b;">({{ top_apontador.share_pct }}%)</span></div>
+      <div class="champ-sub">{{ top_apontador.qtd }} lançamentos</div>
+    </div>
+    <div style="font-size: 10.5px; color: #64748b; margin-top: 4px;">
+      Volume R$ {{ top_apontador.gasto|moeda }} · {{ top_apontador.alertas }} alertas registrados
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- ==========================================================================
+     BLOCO 3: FAIXA DE GOVERNANÇA & IMPACTO FINANCEIRO (CONTROLE DA DIRETORIA)
+     ========================================================================== -->
+<div class="gov-strip-6">
+  <div class="gov-mini">
+    <div class="gov-mini-label">Idade Média Frota</div>
+    <div class="gov-mini-val">{{ saude_frota.idade_media }} anos</div>
+    <div class="gov-mini-sub">Concessão: &le; 5,0 anos</div>
+  </div>
+  <div class="gov-mini">
+    <div class="gov-mini-label">Frota em Linha / Disp.</div>
+    <div class="gov-mini-val">{{ saude_frota.frota_linha }}/{{ saude_frota.frota_total }}</div>
+    <div class="gov-mini-sub">Disponibilidade: <strong>{{ saude_frota.disp_pct }}%</strong></div>
+  </div>
+  <div class="gov-mini" style="border-left: 3px solid #ef4444; background: #fffbfb;">
+    <div class="gov-mini-label" style="color: #b91c1c;">Excesso vs Meta (R$)</div>
+    <div class="gov-mini-val" style="color: #dc2626;">R$ {{ saude_frota.desperdicio_meta|moeda }}</div>
+    <div class="gov-mini-sub">Perda por carros abaixo da meta</div>
+  </div>
+  <div class="gov-mini" style="border-left: 3px solid #f59e0b;">
+    <div class="gov-mini-label" style="color: #b45309;">Sobrecusto Posto Ext.</div>
+    <div class="gov-mini-val" style="color: #d97706;">R$ {{ mix_postos.sobrecusto_externo|moeda }}</div>
+    <div class="gov-mini-sub">{{ mix_postos.externo_pct }}% fora da garagem</div>
+  </div>
+  <div class="gov-mini">
+    <div class="gov-mini-label">Arla 32 / Diesel</div>
+    <div class="gov-mini-val" style="color: #0284c7;">{{ kpi_escopo.arla_pct }}%</div>
+    <div class="gov-mini-sub">{{ kpi_escopo.litros_arla }} L (Ideal 3%–5%)</div>
+  </div>
+  <div class="gov-mini" style="border-left: 3px solid {% if saude_frota.pendentes_auditoria > 0 %}#f59e0b{% else %}#10b981{% endif %};">
+    <div class="gov-mini-label">Auditoria Pendente</div>
+    <div class="gov-mini-val" style="color: {% if saude_frota.pendentes_auditoria > 0 %}#b45309{% else %}#059669{% endif %};">{{ saude_frota.pendentes_auditoria }}</div>
+    <div class="gov-mini-sub"><a href="/abastecimento?auditoria=Pendente+Auditoria" style="color: #0284c7; font-weight: 700; text-decoration: none;">Revisar agora &rarr;</a></div>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     BLOCO 4: GRÁFICOS EXECUTIVOS (MÊS A MÊS | DIA A DIA 14D | LINHAS | CARROS | MIX)
+     ========================================================================== -->
+<div class="charts-row-2">
+  <div class="d-panel">
+    <div class="d-panel-head">
+      <div class="d-panel-title"><i class="fa-solid fa-chart-column" style="color: #0284c7;"></i> Evolução Mês a Mês — Litros Diesel x Gasto Total (R$)</div>
+      <span style="font-size: 11px; color: #64748b;">* Mês atual em andamento</span>
+    </div>
+    <div class="d-panel-body" style="height: 270px;">
+      <canvas id="chartMesAMes"></canvas>
+    </div>
+  </div>
+
+  <div class="d-panel">
+    <div class="d-panel-head">
+      <div class="d-panel-title"><i class="fa-solid fa-chart-line" style="color: #10b981;"></i> Ritmo Diário (Últimos 14 Dias) — Litros & Gasto</div>
+      <span style="font-size: 11px; color: #047857; font-weight: 700;">Média 7d: {{ kpi_projecao.media_diaria_litros }} L/dia</span>
+    </div>
+    <div class="d-panel-body" style="height: 270px;">
+      <canvas id="chartDiario14d"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="charts-row-3">
+  <div class="d-panel">
+    <div class="d-panel-head">
+      <div class="d-panel-title"><i class="fa-solid fa-route" style="color: #7c3aed;"></i> Abastecimento por Linha (Litros)</div>
+    </div>
+    <div class="d-panel-body" style="height: 260px;">
+      <canvas id="chartPorLinha"></canvas>
+    </div>
+  </div>
+
+  <div class="d-panel">
+    <div class="d-panel-head">
+      <div class="d-panel-title"><i class="fa-solid fa-bus" style="color: #0284c7;"></i> Top 8 Carros que Mais Abasteceram</div>
+    </div>
+    <div class="d-panel-body" style="height: 260px;">
+      <canvas id="chartTopCarros"></canvas>
+    </div>
+  </div>
+
+  <div class="d-panel">
+    <div class="d-panel-head">
+      <div class="d-panel-title"><i class="fa-solid fa-gas-pump" style="color: #d97706;"></i> Bomba Interna vs Posto Ext.</div>
+    </div>
+    <div class="d-panel-body" style="height: 260px; display: flex; flex-direction: column; justify-content: center;">
+      <div style="height: 185px;"><canvas id="chartMixPostos"></canvas></div>
+      <div style="display: flex; justify-content: space-around; font-size: 11px; margin-top: 8px; padding-top: 6px; border-top: 1px solid #f1f5f9;">
+        <span>Interna: <strong>R$ {{ mix_postos.preco_interno|moeda }}/L</strong></span>
+        <span>Externa: <strong style="color: #d97706;">R$ {{ mix_postos.preco_externo|moeda }}/L</strong></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     BLOCO 5: TABELA CONSOLIDADA MÊS A MÊS (VISÃO DIRETORIA)
+     ========================================================================== -->
+<div class="d-panel">
+  <div class="d-panel-head">
+    <div class="d-panel-title"><i class="fa-solid fa-table" style="color: #0f172a;"></i> Demonstrativo Consolidado Mês a Mês (Jul a Dez/2026)</div>
+    <span style="font-size: 11.5px; color: #64748b;">Comparativo mensal de volume, custo, preço médio do litro, km/L e variação MoM %.</span>
+  </div>
+  <div style="overflow-x: auto;">
+    <table class="d-table">
+      <thead>
+        <tr>
+          <th>Mês</th>
+          <th>Abastec.</th>
+          <th>Diesel (L)</th>
+          <th>Var. Litros MoM</th>
+          <th>Arla 32 (L / %)</th>
+          <th>Gasto Total (R$)</th>
+          <th>Var. Gasto MoM</th>
+          <th>Preço Médio/L</th>
+          <th>KM Rodado</th>
+          <th>Média km/L</th>
+          <th>Custo / KM</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in tabela_mes_a_mes|reverse %}
+        <tr style="{% if m.ym == mes_ref %}background: #eff6ff; font-weight: 700;{% endif %}">
+          <td>
+            <strong>{{ m.label }}</strong>
+            {% if m.is_parcial %}<span style="font-size: 9.5px; background: #e0f2fe; color: #0369a1; padding: 1px 6px; border-radius: 4px; margin-left: 4px;">Em curso</span>{% endif %}
+          </td>
+          <td>{{ m.qtd }}</td>
+          <td><strong>{{ m.litros_diesel }} L</strong></td>
+          <td>
+            {% if m.var_litros_pct != 0 %}
+            <span class="delta-chip {% if m.var_litros_pct > 0 %}delta-up{% else %}delta-down{% endif %}">
+              {% if m.var_litros_pct > 0 %}+{% endif %}{{ m.var_litros_pct }}%
+            </span>
+            {% else %}<span style="color: #94a3b8;">--</span>{% endif %}
+          </td>
+          <td>{{ m.litros_arla }} L <span style="font-size: 10.5px; color: #64748b;">({{ m.arla_pct }}%)</span></td>
+          <td><strong style="color: #047857;">R$ {{ m.gasto_total|moeda }}</strong></td>
+          <td>
+            {% if m.var_gasto_pct != 0 %}
+            <span class="delta-chip {% if m.var_gasto_pct > 0 %}delta-up{% else %}delta-down{% endif %}">
+              {% if m.var_gasto_pct > 0 %}+{% endif %}{{ m.var_gasto_pct }}%
+            </span>
+            {% else %}<span style="color: #94a3b8;">--</span>{% endif %}
+          </td>
+          <td>R$ {{ m.preco_medio|moeda }}</td>
+          <td>{{ m.km_rodado|int }} km</td>
+          <td><strong>{{ m.media_kml }} km/L</strong></td>
+          <td><strong>R$ {{ m.custo_km|moeda }}/km</strong></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     BLOCO 6: ABASTECIMENTO POR LINHA (TABELA EXECUTIVA)
+     ========================================================================== -->
+<div class="d-panel">
+  <div class="d-panel-head">
+    <div class="d-panel-title"><i class="fa-solid fa-route" style="color: #7c3aed;"></i> Abastecimento por Linha / Itinerário — {{ escopo_label }}</div>
+    <span style="font-size: 11.5px; color: #64748b;">Ordenado da linha que mais consumiu diesel para a menor.</span>
+  </div>
+  <div style="overflow-x: auto;">
+    <table class="d-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Linha / Itinerário</th>
+          <th>Operação</th>
+          <th>Abastec.</th>
+          <th>Volume Diesel (L)</th>
+          <th>Participação (%)</th>
+          <th>Gasto Total (R$)</th>
+          <th>KM Rodado</th>
+          <th>Média km/L</th>
+          <th>Custo/KM</th>
+          <th>Custo / Viagem</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for l in ranking_linhas %}
+        <tr>
+          <td><strong>{{ loop.index }}º</strong></td>
+          <td><strong>{{ l.nome }}</strong></td>
+          <td><span style="background: #f3e8ff; color: #6d28d9; padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700;">{{ l.tipo }}</span></td>
+          <td>{{ l.qtd }}</td>
+          <td><strong style="color: #0284c7;">{{ l.litros }} L</strong></td>
+          <td>
+            <div class="bar-share-track"><div class="bar-share-fill" style="width: {{ [l.share_pct * 2.5, 100]|min }}%;"></div></div>
+            <strong>{{ l.share_pct }}%</strong>
+          </td>
+          <td><strong>R$ {{ l.gasto|moeda }}</strong></td>
+          <td>{{ l.km|int }} km</td>
+          <td><strong>{{ l.media_kml }} km/L</strong></td>
+          <td>R$ {{ l.custo_km|moeda }}</td>
+          <td><strong style="color: #0f172a;">R$ {{ l.custo_viagem|moeda }}</strong></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="11" style="text-align: center; padding: 24px; color: #64748b;">Sem dados no escopo selecionado.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     BLOCO 7: CARROS QUE MAIS ABASTECERAM & QUEM MAIS ABASTECEU (MOTORISTAS / APONTADORES)
+     ========================================================================== -->
+<div class="tables-row-2">
+  <!-- RANKING DE CARROS -->
+  <div class="d-panel">
+    <div class="d-panel-head">
+      <div class="d-panel-title"><i class="fa-solid fa-bus" style="color: #0284c7;"></i> Ranking de Carros que Mais Abasteceram</div>
+      <span style="font-size: 11px; color: #64748b;">{{ escopo_label }}</span>
+    </div>
+    <div style="overflow-x: auto;">
+      <table class="d-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Carro / Placa</th>
+            <th>Diesel (L)</th>
+            <th>Gasto (R$)</th>
+            <th>Média km/L</th>
+            <th>Excesso R$</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in ranking_carros_vol %}
+          <tr>
+            <td><strong>{{ loop.index }}º</strong></td>
+            <td>
+              <strong style="color: #0284c7;">Carro {{ c.prefixo }}</strong>
+              <div style="font-size: 10.5px; color: #64748b; font-family: monospace;">{{ c.placa }} · {{ c.idade }}a</div>
+            </td>
+            <td><strong>{{ c.litros }} L</strong> <span style="font-size: 10px; color: #64748b;">({{ c.share_pct }}%)</span></td>
+            <td>R$ {{ c.gasto|moeda }}</td>
+            <td>
+              <strong style="color: {% if c.desvio_pct <= -15 %}#dc2626{% elif c.desvio_pct < 0 %}#d97706{% else %}#047857{% endif %};">{{ c.media_kml }}</strong>
+              <div style="font-size: 10px; color: #64748b;">Meta {{ c.meta_kml }}</div>
+            </td>
+            <td>
+              {% if c.excesso_reais > 0 %}
+              <strong style="color: #dc2626;">+R$ {{ c.excesso_reais|moeda }}</strong>
+              {% else %}
+              <span style="color: #059669; font-weight: 700;">Na Meta</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" style="text-align: center; padding: 20px; color: #64748b;">Sem registros.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- QUEM MAIS ABASTECEU (MOTORISTAS + APONTADORES) -->
+  <div>
+    <div class="d-panel">
+      <div class="d-panel-head">
+        <div class="d-panel-title"><i class="fa-solid fa-id-badge" style="color: #059669;"></i> Quem Mais Abasteceu — Motoristas</div>
+        <span style="font-size: 11px; color: #64748b;">{{ escopo_label }}</span>
+      </div>
+      <div style="overflow-x: auto;">
+        <table class="d-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Motorista</th>
+              <th>Abast.</th>
+              <th>Diesel (L)</th>
+              <th>Gasto (R$)</th>
+              <th>km/L</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in ranking_motoristas %}
+            <tr>
+              <td><strong>{{ loop.index }}º</strong></td>
+              <td>
+                <strong>{{ m.nome }}</strong>
+                <div style="font-size: 10px; color: #64748b;">Carros: {{ m.carros }}</div>
+              </td>
+              <td>{{ m.qtd }}</td>
+              <td><strong style="color: #059669;">{{ m.litros }} L</strong></td>
+              <td>R$ {{ m.gasto|moeda }}</td>
+              <td><strong>{{ m.media_kml }}</strong></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" style="text-align: center; padding: 18px; color: #64748b;">Sem registros.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="d-panel">
+      <div class="d-panel-head">
+        <div class="d-panel-title"><i class="fa-solid fa-user-check" style="color: #d97706;"></i> Quem Mais Abasteceu — Apontadores / Garagem</div>
+        <span style="font-size: 11px; color: #64748b;">Auditoria de bomba</span>
+      </div>
+      <div style="overflow-x: auto;">
+        <table class="d-table">
+          <thead>
+            <tr>
+              <th>Apontador</th>
+              <th>Lançamentos</th>
+              <th>Volume (L)</th>
+              <th>Total (R$)</th>
+              <th>Alertas</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for a in ranking_apontadores %}
+            <tr>
+              <td><strong>{{ a.nome }}</strong></td>
+              <td>{{ a.qtd }}</td>
+              <td><strong>{{ a.litros }} L</strong> ({{ a.share_pct }}%)</td>
+              <td>R$ {{ a.gasto|moeda }}</td>
+              <td>
+                {% if a.alertas > 0 %}
+                <span style="background: #fee2e2; color: #b91c1c; padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700;">{{ a.alertas }}</span>
+                {% else %}
+                <span style="color: #059669; font-weight: 700;">0</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" style="text-align: center; padding: 18px; color: #64748b;">Sem registros.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const mesData = {{ chart_mes_a_mes|tojson }};
+  const dia14Data = {{ chart_diario_14d|tojson }};
+  const extraData = {{ charts_extra|tojson }};
+  const mixData = {{ mix_postos|tojson }};
+
+  // 1. MÊS A MÊS
+  new Chart(document.getElementById('chartMesAMes'), {
+    type: 'bar',
+    data: {
+      labels: mesData.labels,
+      datasets: [
+        { label: 'Diesel (Litros)', data: mesData.litros, backgroundColor: 'rgba(2, 132, 199, 0.78)', borderRadius: 6, yAxisID: 'y' },
+        { label: 'Gasto Total (R$)', data: mesData.gastos, type: 'line', borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.12)', borderWidth: 2.5, tension: 0.3, fill: true, yAxisID: 'y1' }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { position: 'top', labels: { font: { size: 11, weight: 'bold' } } } },
+      scales: {
+        y: { position: 'left', title: { display: true, text: 'Litros (L)' }, grid: { color: '#f1f5f9' } },
+        y1: { position: 'right', title: { display: true, text: 'Gasto (R$)' }, grid: { drawOnChartArea: false } }
+      }
+    }
+  });
+
+  // 2. DIÁRIO 14 DIAS
+  new Chart(document.getElementById('chartDiario14d'), {
+    type: 'bar',
+    data: {
+      labels: dia14Data.labels,
+      datasets: [
+        { label: 'Diesel Dia (L)', data: dia14Data.litros, backgroundColor: 'rgba(16, 185, 129, 0.75)', borderRadius: 4, yAxisID: 'y' },
+        { label: 'Gasto Dia (R$)', data: dia14Data.gastos, type: 'line', borderColor: '#0f172a', borderWidth: 2, tension: 0.25, yAxisID: 'y1' }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { position: 'top', labels: { font: { size: 11, weight: 'bold' } } } },
+      scales: {
+        y: { position: 'left', grid: { color: '#f1f5f9' } },
+        y1: { position: 'right', grid: { drawOnChartArea: false } }
+      }
+    }
+  });
+
+  // 3. POR LINHA
+  new Chart(document.getElementById('chartPorLinha'), {
+    type: 'bar',
+    data: {
+      labels: extraData.linhas_labels,
+      datasets: [{ label: 'Litros Diesel', data: extraData.linhas_litros, backgroundColor: 'rgba(124, 58, 237, 0.8)', borderRadius: 5 }]
+    },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { x: { grid: { color: '#f1f5f9' } } }
+    }
+  });
+
+  // 4. TOP 8 CARROS
+  new Chart(document.getElementById('chartTopCarros'), {
+    type: 'bar',
+    data: {
+      labels: extraData.carros_labels,
+      datasets: [{ label: 'Litros Diesel', data: extraData.carros_litros, backgroundColor: 'rgba(2, 132, 199, 0.82)', borderRadius: 5 }]
+    },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { x: { grid: { color: '#f1f5f9' } } }
+    }
+  });
+
+  // 5. MIX BOMBA INTERNA VS POSTO EXTERNO
+  new Chart(document.getElementById('chartMixPostos'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Bomba Interna Garagem', 'Posto Conveniado Externo'],
+      datasets: [{
+        data: [mixData.interno_litros, mixData.externo_litros],
+        backgroundColor: ['#0284c7', '#f59e0b'],
+        borderWidth: 2,
+        borderColor: '#ffffff'
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      cutout: '64%',
+      plugins: { legend: { position: 'bottom', labels: { font: { size: 10.5, weight: 'bold' } } } }
+    }
+  });
+</script>
+{% endblock %}

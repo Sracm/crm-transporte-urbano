@@ -3494,6 +3494,471 @@ def abastecimento_exportar():
         headers={"Content-Disposition": f"attachment; filename={fname}"}
     )
 
+
+
+@app.route("/abastecimento/dashboard")
+def abastecimento_dashboard_view():
+    pode_aprovar = user_can_approve_os(session)
+    mes_ref = request.args.get("mes_ref", "2026-11").strip()
+    escopo = request.args.get("escopo", "mes_ref").strip()  # mes_ref | todos | semana | dia
+
+    conn = get_db()
+    c = conn.cursor()
+
+    # Dimensões
+    c.execute("SELECT * FROM abastecimento_veiculos ORDER BY prefixo ASC")
+    veiculos = [dict(r) for r in c.fetchall()]
+    veic_by_pref = {v["prefixo"]: v for v in veiculos}
+
+    c.execute("SELECT * FROM abastecimento_itinerarios ORDER BY codigo ASC")
+    itinerarios = [dict(r) for r in c.fetchall()]
+    itin_by_id = {it["id"]: it for it in itinerarios}
+
+    c.execute("SELECT * FROM abastecimento_postos")
+    postos_by_id = {r["id"]: dict(r) for r in c.fetchall()}
+
+    # Todos os lançamentos
+    c.execute("SELECT * FROM abastecimento_lancamentos ORDER BY data_hora DESC, id DESC")
+    todos_rows = [dict(r) for r in c.fetchall()]
+
+    now = datetime.now()
+    hoje_str = now.strftime("%Y-%m-%d")
+    mes_atual_ym = now.strftime("%Y-%m")
+    dias_no_mes_atual = calendar.monthrange(now.year, now.month)[1]
+
+    # Meses disponíveis para seletor
+    meses_disp = sorted(list({r["data_hora"][:7] for r in todos_rows if r.get("data_hora")}), reverse=True)
+    if mes_ref not in meses_disp and meses_disp:
+        mes_ref = meses_disp[0]
+
+    def _agg_subset(rows):
+        diesel = [r for r in rows if r["tipo_combustivel"] != "Arla 32"]
+        arla = [r for r in rows if r["tipo_combustivel"] == "Arla 32"]
+        litros_d = round(sum(float(r["litros"] or 0.0) for r in diesel), 1)
+        litros_a = round(sum(float(r["litros"] or 0.0) for r in arla), 1)
+        gasto_d = round(sum(float(r["valor_total"] or 0.0) for r in diesel), 2)
+        gasto_a = round(sum(float(r["valor_total"] or 0.0) for r in arla), 2)
+        gasto_tot = round(gasto_d + gasto_a, 2)
+        km_tot = round(sum(float(r["km_rodado"] or 0.0) for r in diesel), 1)
+        cheios = [r for r in diesel if r.get("tanque_cheio") == "Sim" and (r.get("km_rodado") or 0) > 0 and (r.get("litros") or 0) > 0]
+        km_c = sum(float(r["km_rodado"]) for r in cheios)
+        lit_c = sum(float(r["litros"]) for r in cheios)
+        kml = round(km_c / lit_c, 2) if lit_c > 0 else (round(km_tot / litros_d, 2) if litros_d > 0 else 0.0)
+        custo_km = round(gasto_d / km_tot, 2) if km_tot > 0 else 0.0
+        preco_med = round(gasto_d / litros_d, 2) if litros_d > 0 else 0.0
+        arla_pct = round((litros_a / litros_d) * 100.0, 2) if litros_d > 0 else 0.0
+        return {
+            "qtd": len(rows),
+            "qtd_diesel": len(diesel),
+            "litros_diesel": litros_d,
+            "litros_arla": litros_a,
+            "gasto_diesel": gasto_d,
+            "gasto_arla": gasto_a,
+            "gasto_total": gasto_tot,
+            "km_rodado": km_tot,
+            "media_kml": kml,
+            "custo_km": custo_km,
+            "preco_medio": preco_med,
+            "arla_pct": arla_pct,
+        }
+
+    def _var_pct(atual, anterior):
+        if not anterior or anterior == 0:
+            return 0.0
+        return round(((atual - anterior) / anterior) * 100.0, 1)
+
+    # 1. RECORTE DIA (HOJE)
+    rows_dia = [r for r in todos_rows if r["data_hora"][:10] == hoje_str]
+    ontem_str = (now - timedelta(days=1)).strftime("%Y-%m-%d")
+    rows_ontem = [r for r in todos_rows if r["data_hora"][:10] == ontem_str]
+    kpi_dia = _agg_subset(rows_dia)
+    kpi_ontem = _agg_subset(rows_ontem)
+    kpi_dia["var_litros_pct"] = _var_pct(kpi_dia["litros_diesel"], kpi_ontem["litros_diesel"])
+    kpi_dia["var_gasto_pct"] = _var_pct(kpi_dia["gasto_total"], kpi_ontem["gasto_total"])
+
+    # 2. RECORTE SEMANA (ÚLTIMOS 7 DIAS VS 7 DIAS ANTERIORES)
+    dt_sem_ini = (now - timedelta(days=6)).strftime("%Y-%m-%d")
+    dt_sem_ant_ini = (now - timedelta(days=13)).strftime("%Y-%m-%d")
+    dt_sem_ant_fim = (now - timedelta(days=7)).strftime("%Y-%m-%d")
+    rows_semana = [r for r in todos_rows if r["data_hora"][:10] >= dt_sem_ini]
+    rows_semana_ant = [r for r in todos_rows if dt_sem_ant_ini <= r["data_hora"][:10] <= dt_sem_ant_fim]
+    kpi_semana = _agg_subset(rows_semana)
+    kpi_semana_ant = _agg_subset(rows_semana_ant)
+    kpi_semana["var_litros_pct"] = _var_pct(kpi_semana["litros_diesel"], kpi_semana_ant["litros_diesel"])
+    kpi_semana["var_gasto_pct"] = _var_pct(kpi_semana["gasto_total"], kpi_semana_ant["gasto_total"])
+    kpi_semana["ant_litros"] = kpi_semana_ant["litros_diesel"]
+    kpi_semana["ant_gasto"] = kpi_semana_ant["gasto_total"]
+
+    # 3. RECORTE MÊS SELECIONADO VS MÊS ANTERIOR
+    y_ref, m_ref = int(mes_ref[:4]), int(mes_ref[5:7])
+    if m_ref == 1:
+        mes_ant_ym = f"{y_ref - 1:04d}-12"
+    else:
+        mes_ant_ym = f"{y_ref:04d}-{m_ref - 1:02d}"
+
+    rows_mes = [r for r in todos_rows if r["data_hora"][:7] == mes_ref]
+    rows_mes_ant = [r for r in todos_rows if r["data_hora"][:7] == mes_ant_ym]
+    kpi_mes = _agg_subset(rows_mes)
+    kpi_mes_ant = _agg_subset(rows_mes_ant)
+
+    # 4. PROJEÇÃO DO MÊS ATUAL (EM LITROS E R$)
+    # Usa a média diária dos últimos 7 dias (ritmo operacional atual) multiplicada pelos dias do mês atual
+    media_diaria_litros_7d = round(kpi_semana["litros_diesel"] / 7.0, 1)
+    media_diaria_gasto_7d = round(kpi_semana["gasto_total"] / 7.0, 2)
+    rows_mes_corrente = [r for r in todos_rows if r["data_hora"][:7] == mes_atual_ym]
+    kpi_mes_corrente = _agg_subset(rows_mes_corrente)
+    dias_restantes = max(0, dias_no_mes_atual - now.day)
+    proj_litros_mes = round(kpi_mes_corrente["litros_diesel"] + (media_diaria_litros_7d * dias_restantes), 1)
+    proj_gasto_mes = round(kpi_mes_corrente["gasto_total"] + (media_diaria_gasto_7d * dias_restantes), 2)
+
+    # Mês imediatamente anterior ao mês corrente para comparar com a projeção
+    y_cur, m_cur = now.year, now.month
+    mes_ant_corrente_ym = f"{y_cur - 1:04d}-12" if m_cur == 1 else f"{y_cur:04d}-{m_cur - 1:02d}"
+    kpi_mes_ant_corrente = _agg_subset([r for r in todos_rows if r["data_hora"][:7] == mes_ant_corrente_ym])
+
+    kpi_projecao = {
+        "mes_label": f"{m_cur:02d}/{y_cur}",
+        "mes_ant_label": f"{mes_ant_corrente_ym[5:7]}/{mes_ant_corrente_ym[:4]}",
+        "realizado_litros": kpi_mes_corrente["litros_diesel"],
+        "realizado_gasto": kpi_mes_corrente["gasto_total"],
+        "media_diaria_litros": media_diaria_litros_7d,
+        "media_diaria_gasto": media_diaria_gasto_7d,
+        "proj_litros": proj_litros_mes,
+        "proj_gasto": proj_gasto_mes,
+        "var_litros_vs_ant": _var_pct(proj_litros_mes, kpi_mes_ant_corrente["litros_diesel"]),
+        "var_gasto_vs_ant": _var_pct(proj_gasto_mes, kpi_mes_ant_corrente["gasto_total"]),
+        "ant_litros": kpi_mes_ant_corrente["litros_diesel"],
+        "ant_gasto": kpi_mes_ant_corrente["gasto_total"],
+        "dia_atual": now.day,
+        "dias_mes": dias_no_mes_atual,
+    }
+
+    # Se o mês selecionado for o mês atual em andamento, compara projeção vs mês anterior; se for fechado, compara realizado vs anterior
+    is_mes_em_andamento = (mes_ref == mes_atual_ym and now.day < 25)
+    kpi_mes["mes_label"] = f"{mes_ref[5:7]}/{mes_ref[:4]}"
+    kpi_mes["mes_ant_label"] = f"{mes_ant_ym[5:7]}/{mes_ant_ym[:4]}"
+    kpi_mes["ant_litros"] = kpi_mes_ant["litros_diesel"]
+    kpi_mes["ant_gasto"] = kpi_mes_ant["gasto_total"]
+    kpi_mes["ant_kml"] = kpi_mes_ant["media_kml"]
+    kpi_mes["ant_custo_km"] = kpi_mes_ant["custo_km"]
+    kpi_mes["ant_preco"] = kpi_mes_ant["preco_medio"]
+    kpi_mes["is_em_andamento"] = is_mes_em_andamento
+    if is_mes_em_andamento:
+        kpi_mes["var_litros_pct"] = kpi_projecao["var_litros_vs_ant"]
+        kpi_mes["var_gasto_pct"] = kpi_projecao["var_gasto_vs_ant"]
+    else:
+        kpi_mes["var_litros_pct"] = _var_pct(kpi_mes["litros_diesel"], kpi_mes_ant["litros_diesel"])
+        kpi_mes["var_gasto_pct"] = _var_pct(kpi_mes["gasto_total"], kpi_mes_ant["gasto_total"])
+    kpi_mes["var_kml_pct"] = _var_pct(kpi_mes["media_kml"], kpi_mes_ant["media_kml"])
+    kpi_mes["var_preco_pct"] = _var_pct(kpi_mes["preco_medio"], kpi_mes_ant["preco_medio"])
+
+    # 5. CONSOLIDADO MÊS A MÊS (HISTÓRICO COMPLETO)
+    meses_nomes = {"01": "Jan", "02": "Fev", "03": "Mar", "04": "Abr", "05": "Mai", "06": "Jun",
+                   "07": "Jul", "08": "Ago", "09": "Set", "10": "Out", "11": "Nov", "12": "Dez"}
+    meses_ord = sorted(meses_disp)
+    tabela_mes_a_mes = []
+    prev_lit = None
+    prev_gasto = None
+    for ym in meses_ord:
+        agg_m = _agg_subset([r for r in todos_rows if r["data_hora"][:7] == ym])
+        agg_m["ym"] = ym
+        agg_m["label"] = f"{meses_nomes.get(ym[5:7], ym[5:7])}/{ym[2:4]}"
+        agg_m["var_litros_pct"] = _var_pct(agg_m["litros_diesel"], prev_lit) if prev_lit else 0.0
+        agg_m["var_gasto_pct"] = _var_pct(agg_m["gasto_total"], prev_gasto) if prev_gasto else 0.0
+        agg_m["is_parcial"] = (ym == mes_atual_ym and now.day < 25)
+        tabela_mes_a_mes.append(agg_m)
+        prev_lit = agg_m["litros_diesel"]
+        prev_gasto = agg_m["gasto_total"]
+
+    chart_mes_a_mes = {
+        "labels": [m["label"] + ("*" if m["is_parcial"] else "") for m in tabela_mes_a_mes],
+        "litros": [m["litros_diesel"] for m in tabela_mes_a_mes],
+        "gastos": [m["gasto_total"] for m in tabela_mes_a_mes],
+        "precos": [m["preco_medio"] for m in tabela_mes_a_mes],
+        "kmls": [m["media_kml"] for m in tabela_mes_a_mes],
+    }
+
+    # 6. EVOLUÇÃO DIA A DIA (ÚLTIMOS 14 DIAS)
+    dt_14_ini = (now - timedelta(days=13)).strftime("%Y-%m-%d")
+    by_day14 = {}
+    for i in range(13, -1, -1):
+        dstr = (now - timedelta(days=i)).strftime("%Y-%m-%d")
+        by_day14[dstr] = {"litros": 0.0, "gasto": 0.0}
+    for r in todos_rows:
+        dstr = r["data_hora"][:10]
+        if dstr in by_day14:
+            by_day14[dstr]["gasto"] += float(r["valor_total"] or 0.0)
+            if r["tipo_combustivel"] != "Arla 32":
+                by_day14[dstr]["litros"] += float(r["litros"] or 0.0)
+    chart_diario_14d = {
+        "labels": [f"{d[8:10]}/{d[5:7]}" for d in sorted(by_day14.keys())],
+        "litros": [round(by_day14[d]["litros"], 1) for d in sorted(by_day14.keys())],
+        "gastos": [round(by_day14[d]["gasto"], 2) for d in sorted(by_day14.keys())],
+    }
+
+    # 7. BASE ANALÍTICA PARA RANKINGS (ESCOLHIDA PELO ESCOPO: MÊS REF / TODOS / SEMANA / DIA)
+    if escopo == "dia":
+        rows_analise = rows_dia
+        escopo_label = f"Hoje ({hoje_str[8:10]}/{hoje_str[5:7]}/{hoje_str[:4]})"
+    elif escopo == "semana":
+        rows_analise = rows_semana
+        escopo_label = "Últimos 7 Dias (Semana)"
+    elif escopo == "todos":
+        rows_analise = todos_rows
+        escopo_label = "Todo o Histórico Consolidado (Jul–Dez/2026)"
+    else:
+        rows_analise = rows_mes
+        escopo_label = f"Mês {meses_nomes.get(mes_ref[5:7], mes_ref[5:7])}/{mes_ref[:4]}"
+
+    diesel_analise = [r for r in rows_analise if r["tipo_combustivel"] != "Arla 32"]
+    total_litros_analise = sum(float(r["litros"] or 0.0) for r in diesel_analise) or 1.0
+
+    # --- RANKING CARROS QUE MAIS ABASTECERAM ---
+    car_agg = {}
+    desperdicio_reais_meta = 0.0
+    for r in diesel_analise:
+        pref = r["prefixo"]
+        if pref not in car_agg:
+            vi = veic_by_pref.get(pref, {})
+            car_agg[pref] = {
+                "prefixo": pref,
+                "placa": r["placa"],
+                "modelo": vi.get("modelo_chassi", "Ônibus Urbano"),
+                "idade": max(0, now.year - int(vi.get("ano_fabricacao") or 2022)),
+                "meta_kml": float(vi.get("meta_kml") or r.get("meta_kml_ref") or 2.80),
+                "litros": 0.0,
+                "gasto": 0.0,
+                "km": 0.0,
+                "qtd": 0,
+            }
+        ca = car_agg[pref]
+        ca["litros"] += float(r["litros"] or 0.0)
+        ca["gasto"] += float(r["valor_total"] or 0.0)
+        ca["km"] += float(r["km_rodado"] or 0.0)
+        ca["qtd"] += 1
+
+    ranking_carros_vol = []
+    for ca in car_agg.values():
+        kml = round(ca["km"] / ca["litros"], 2) if ca["litros"] > 0 else 0.0
+        custo_km = round(ca["gasto"] / ca["km"], 2) if ca["km"] > 0 else 0.0
+        desvio = round(((kml - ca["meta_kml"]) / ca["meta_kml"]) * 100.0, 1) if (ca["meta_kml"] > 0 and kml > 0) else 0.0
+        share = round((ca["litros"] / total_litros_analise) * 100.0, 1)
+        # Dinheiro deixado na mesa (se kml < meta)
+        excesso_r = 0.0
+        if kml > 0 and kml < ca["meta_kml"] and ca["km"] > 0:
+            litros_ideal = ca["km"] / ca["meta_kml"]
+            preco_u = ca["gasto"] / ca["litros"] if ca["litros"] > 0 else 5.84
+            excesso_r = round(max(0.0, (ca["litros"] - litros_ideal) * preco_u), 2)
+            desperdicio_reais_meta += excesso_r
+        ranking_carros_vol.append({
+            **ca,
+            "litros": round(ca["litros"], 1),
+            "gasto": round(ca["gasto"], 2),
+            "km": round(ca["km"], 1),
+            "media_kml": kml,
+            "custo_km": custo_km,
+            "desvio_pct": desvio,
+            "share_pct": share,
+            "excesso_reais": excesso_r,
+        })
+    ranking_carros_vol.sort(key=lambda x: x["litros"], reverse=True)
+    top_carro = ranking_carros_vol[0] if ranking_carros_vol else None
+    ranking_carros_ofensores = sorted(ranking_carros_vol, key=lambda x: x["desvio_pct"])[:6]
+
+    # --- RANKING ABASTECIMENTO POR LINHA ---
+    lin_agg = {}
+    for r in diesel_analise:
+        iid = r.get("itinerario_id")
+        lname = r.get("linha_nome") or "Sem Linha"
+        key = iid or lname
+        if key not in lin_agg:
+            ii = itin_by_id.get(iid, {})
+            lin_agg[key] = {
+                "codigo": ii.get("codigo", "-"),
+                "nome": lname,
+                "tipo": ii.get("tipo_operacao", "Urbano"),
+                "dist": float(ii.get("distancia_viagem_km") or 28.0),
+                "meta_kml": float(ii.get("meta_kml_linha") or 2.75),
+                "litros": 0.0,
+                "gasto": 0.0,
+                "km": 0.0,
+                "qtd": 0,
+            }
+        la = lin_agg[key]
+        la["litros"] += float(r["litros"] or 0.0)
+        la["gasto"] += float(r["valor_total"] or 0.0)
+        la["km"] += float(r["km_rodado"] or 0.0)
+        la["qtd"] += 1
+
+    ranking_linhas = []
+    for la in lin_agg.values():
+        kml = round(la["km"] / la["litros"], 2) if la["litros"] > 0 else 0.0
+        custo_km = round(la["gasto"] / la["km"], 2) if la["km"] > 0 else 0.0
+        custo_viagem = round(custo_km * la["dist"], 2)
+        share = round((la["litros"] / total_litros_analise) * 100.0, 1)
+        ranking_linhas.append({
+            **la,
+            "litros": round(la["litros"], 1),
+            "gasto": round(la["gasto"], 2),
+            "km": round(la["km"], 1),
+            "media_kml": kml,
+            "custo_km": custo_km,
+            "custo_viagem": custo_viagem,
+            "share_pct": share,
+        })
+    ranking_linhas.sort(key=lambda x: x["litros"], reverse=True)
+    top_linha = ranking_linhas[0] if ranking_linhas else None
+
+    # --- QUEM MAIS ABASTECEU: MOTORISTAS E APONTADORES ---
+    mot_agg = {}
+    apont_agg = {}
+    interno_litros, externo_litros = 0.0, 0.0
+    interno_gasto, externo_gasto = 0.0, 0.0
+
+    for r in diesel_analise:
+        # Motorista
+        mn = r.get("motorista_nome") or "Não Informado"
+        if mn not in mot_agg:
+            mot_agg[mn] = {"nome": mn, "litros": 0.0, "gasto": 0.0, "km": 0.0, "qtd": 0, "carros": set()}
+        mot_agg[mn]["litros"] += float(r["litros"] or 0.0)
+        mot_agg[mn]["gasto"] += float(r["valor_total"] or 0.0)
+        mot_agg[mn]["km"] += float(r["km_rodado"] or 0.0)
+        mot_agg[mn]["qtd"] += 1
+        mot_agg[mn]["carros"].add(r["prefixo"])
+
+        # Apontador (frentista / operador de garagem)
+        ap = r.get("apontador_nome") or "Apontador Garagem"
+        if ap not in apont_agg:
+            apont_agg[ap] = {"nome": ap, "litros": 0.0, "gasto": 0.0, "qtd": 0, "alertas": 0}
+        apont_agg[ap]["litros"] += float(r["litros"] or 0.0)
+        apont_agg[ap]["gasto"] += float(r["valor_total"] or 0.0)
+        apont_agg[ap]["qtd"] += 1
+        if r.get("alerta_anomalia") in ("Alerta Consumo", "Alerta Capacidade"):
+            apont_agg[ap]["alertas"] += 1
+
+        # Bomba Interna vs Posto Conveniado
+        pinfo = postos_by_id.get(r.get("posto_id"), {})
+        if pinfo.get("tipo") == "Posto Conveniado" or "posto" in (r.get("posto_nome") or "").lower():
+            externo_litros += float(r["litros"] or 0.0)
+            externo_gasto += float(r["valor_total"] or 0.0)
+        else:
+            interno_litros += float(r["litros"] or 0.0)
+            interno_gasto += float(r["valor_total"] or 0.0)
+
+    ranking_motoristas = []
+    for m in mot_agg.values():
+        kml = round(m["km"] / m["litros"], 2) if m["litros"] > 0 else 0.0
+        custo_km = round(m["gasto"] / m["km"], 2) if m["km"] > 0 else 0.0
+        share = round((m["litros"] / total_litros_analise) * 100.0, 1)
+        ranking_motoristas.append({
+            "nome": m["nome"],
+            "litros": round(m["litros"], 1),
+            "gasto": round(m["gasto"], 2),
+            "km": round(m["km"], 1),
+            "qtd": m["qtd"],
+            "media_kml": kml,
+            "custo_km": custo_km,
+            "share_pct": share,
+            "carros": ", ".join(sorted(list(m["carros"]))),
+        })
+    ranking_motoristas.sort(key=lambda x: x["litros"], reverse=True)
+    top_motorista = ranking_motoristas[0] if ranking_motoristas else None
+
+    ranking_apontadores = []
+    for a in apont_agg.values():
+        ranking_apontadores.append({
+            **a,
+            "litros": round(a["litros"], 1),
+            "gasto": round(a["gasto"], 2),
+            "share_pct": round((a["litros"] / total_litros_analise) * 100.0, 1),
+        })
+    ranking_apontadores.sort(key=lambda x: x["litros"], reverse=True)
+    top_apontador = ranking_apontadores[0] if ranking_apontadores else None
+
+    # Mix Bomba Interna vs Posto Externo
+    preco_int = round(interno_gasto / interno_litros, 2) if interno_litros > 0 else 5.84
+    preco_ext = round(externo_gasto / externo_litros, 2) if externo_litros > 0 else 6.19
+    sobrecusto_externo = round(max(0.0, (preco_ext - preco_int) * externo_litros), 2)
+    mix_postos = {
+        "interno_litros": round(interno_litros, 1),
+        "externo_litros": round(externo_litros, 1),
+        "interno_gasto": round(interno_gasto, 2),
+        "externo_gasto": round(externo_gasto, 2),
+        "interno_pct": round((interno_litros / total_litros_analise) * 100.0, 1),
+        "externo_pct": round((externo_litros / total_litros_analise) * 100.0, 1),
+        "preco_interno": preco_int,
+        "preco_externo": preco_ext,
+        "sobrecusto_externo": sobrecusto_externo,
+    }
+
+    # Saúde da Frota (Idade, Em Linha, Disponibilidade)
+    idades = [max(0, now.year - int(v.get("ano_fabricacao") or now.year)) for v in veiculos]
+    idade_media = round(sum(idades) / len(idades), 1) if idades else 0.0
+    try:
+        c.execute("SELECT COUNT(*) FROM oficina_ordens_servico WHERE status != 'Concluído / Liberado'")
+        oficina_abertas = c.fetchone()[0] or 0
+    except Exception:
+        oficina_abertas = 3
+    frota_total = 150
+    carros_oficina = min(max(1, oficina_abertas), 18)
+    frota_disp = frota_total - carros_oficina
+    disp_pct = round((frota_disp / frota_total) * 100.0, 1)
+    frota_linha = max(0, frota_disp - 5)
+
+    pendentes_aud = len([r for r in todos_rows if r.get("status_auditoria") == "Pendente Auditoria"])
+    kpi_escopo = _agg_subset(rows_analise)
+
+    saude_frota = {
+        "idade_media": idade_media,
+        "frota_total": frota_total,
+        "frota_linha": frota_linha,
+        "frota_disp": frota_disp,
+        "disp_pct": disp_pct,
+        "carros_oficina": carros_oficina,
+        "desperdicio_meta": round(desperdicio_reais_meta, 2),
+        "pendentes_auditoria": pendentes_aud,
+    }
+
+    charts_extra = {
+        "linhas_labels": [f"L-{l['codigo']}" if l["codigo"] != "-" else l["nome"][:12] for l in ranking_linhas],
+        "linhas_litros": [l["litros"] for l in ranking_linhas],
+        "linhas_gastos": [l["gasto"] for l in ranking_linhas],
+        "carros_labels": [f"Carro {x['prefixo']}" for x in ranking_carros_vol[:8]],
+        "carros_litros": [x["litros"] for x in ranking_carros_vol[:8]],
+        "carros_kml": [x["media_kml"] for x in ranking_carros_vol[:8]],
+    }
+
+    conn.close()
+
+    return render_template(
+        "abastecimento_dashboard.html",
+        meses_disp=meses_disp,
+        mes_ref=mes_ref,
+        escopo=escopo,
+        escopo_label=escopo_label,
+        kpi_dia=kpi_dia,
+        kpi_semana=kpi_semana,
+        kpi_mes=kpi_mes,
+        kpi_projecao=kpi_projecao,
+        kpi_escopo=kpi_escopo,
+        saude_frota=saude_frota,
+        mix_postos=mix_postos,
+        top_carro=top_carro,
+        top_linha=top_linha,
+        top_motorista=top_motorista,
+        top_apontador=top_apontador,
+        tabela_mes_a_mes=tabela_mes_a_mes,
+        ranking_carros_vol=ranking_carros_vol,
+        ranking_carros_ofensores=ranking_carros_ofensores,
+        ranking_linhas=ranking_linhas,
+        ranking_motoristas=ranking_motoristas,
+        ranking_apontadores=ranking_apontadores,
+        chart_mes_a_mes=chart_mes_a_mes,
+        chart_diario_14d=chart_diario_14d,
+        charts_extra=charts_extra,
+        pode_aprovar=pode_aprovar,
+    )
+
 if __name__ == "__main__":
     print("🚀 Iniciando CRM & Service Desk Transporte Urbano na porta 5700...")
     app.run(host="0.0.0.0", port=5700, debug=False, threaded=True)

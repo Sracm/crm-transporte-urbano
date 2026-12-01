@@ -381,7 +381,17 @@
       Gestão completa por dia, semana, mês, ônibus e itinerário com trava de hodômetro, auditoria de anomalias e indicadores executivos da frota.
     </p>
   </div>
-  <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+  <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+    <!-- SELETOR DE VISÃO (OPERACIONAL VS DASHBOARD ESTRATÉGICO DIRETORIA) -->
+    <div class="oficina-view-switcher">
+      <a href="{{ url_for('abastecimento_view') }}" class="oficina-view-btn active">
+        <i class="fa-solid fa-gas-pump"></i> Visão Operacional & Lançamentos
+      </a>
+      <a href="{{ url_for('abastecimento_dashboard_view') }}" class="oficina-view-btn">
+        <i class="fa-solid fa-chart-line"></i> Dashboard Estratégico Diretoria
+      </a>
+    </div>
+
     <a href="/abastecimento/exportar?periodo={{ periodo_atual }}&veiculo={{ veiculo_atual }}&itinerario={{ itin_atual }}&combustivel={{ comb_atual }}&auditoria={{ aud_atual }}"
       style="background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; padding: 9px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
       <i class="fa-solid fa-file-excel" style="color: #059669;"></i> Exportar CSV/Excel
