@@ -152,9 +152,10 @@
 
         {% if current_user.is_admin or 'sinistros' in current_user.allowed_routes %}
         <a href="{{ url_for('sinistros_view') }}" class="nav-item {% if '/sinistros' in request.path %}active{% endif %}"
+          title="Sinistros & Ocorrência Operacional"
           onclick="closeSidebarOnMobile()">
           <i class="fa-solid fa-car-burst"></i>
-          <span>Sinistros & Ocorrência Operacional</span>
+          <span>Sinistros & Ocorr.</span>
           {% if sinistros_pendentes_count and sinistros_pendentes_count > 0 %}
           <span class="nav-count" style="background: #ef4444; color: #fff;">{{ sinistros_pendentes_count }}</span>
           {% endif %}
