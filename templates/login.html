@@ -280,6 +280,94 @@
       padding: 10px 14px;
     }
 
+    /* TICKER OPERACIONAL AO VIVO (IDÊNTICO AO DASHBOARD): TRÂNSITO & CLIMA EM ITAQUAQUECETUBA */
+    .dash-ticker-wrapper {
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      border-radius: 10px;
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      overflow: hidden;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      width: 100%;
+    }
+
+    .dash-ticker-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: #1e293b;
+      color: #38bdf8;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      white-space: nowrap;
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      flex-shrink: 0;
+      letter-spacing: 0.4px;
+    }
+
+    .dash-ticker-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 8px #10b981;
+      animation: pulse-dot 1.4s infinite;
+    }
+
+    .dash-ticker-viewport {
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+      mask-image: linear-gradient(to right, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%);
+      -webkit-mask-image: linear-gradient(to right, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%);
+    }
+
+    .dash-ticker-track {
+      display: flex;
+      gap: 32px;
+      width: max-content;
+      animation: scroller-slide 48s linear infinite;
+    }
+
+    .dash-ticker-track:hover {
+      animation-play-state: paused;
+    }
+
+    .dash-ticker-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #e2e8f0;
+      white-space: nowrap;
+    }
+
+    .dash-ticker-item strong {
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .dash-ticker-item .item-tag {
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .dash-ticker-item .tag-green { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
+    .dash-ticker-item .tag-yellow { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
+    .dash-ticker-item .tag-blue { background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); }
+
     .stat-card-icon.icon-linha {
       background: rgba(139, 92, 246, 0.2);
       color: #a78bfa;
@@ -644,197 +732,87 @@
         </div>
       </div>
 
-      <div class="video-scroller-header">
-        <div class="scroller-badge-live">
-          <span class="scroller-pulse-dot"></span>
-          <span>Ao Vivo · Trânsito & Clima Itaquaquecetuba</span>
+      <!-- TICKER AO VIVO: TRÂNSITO EM ITAQUAQUECETUBA & PREVISÃO DO TEMPO -->
+      <div class="dash-ticker-wrapper" title="Passe o mouse para pausar o scroller">
+        <div class="dash-ticker-badge">
+          <span class="dash-ticker-dot"></span>
+          <i class="fa-solid fa-satellite-dish"></i>
+          <span>ITAQUÁ AO VIVO</span>
         </div>
-        <div class="scroller-hint">
-          <i class="fa-solid fa-hand-pointer"></i> Passe o mouse para pausar o scroller
-        </div>
-      </div>
-
-      <div class="video-scroller-viewport">
-        <div class="video-scroller-track">
-          <!-- GRUPO 1 DE CARDS -->
-          <!-- 1. CLIMA EM TEMPO REAL -->
-          <div class="video-stat-card">
-            <div class="stat-card-icon icon-clima"><i class="fa-solid fa-cloud-sun"></i></div>
-            <div class="stat-card-info">
-              <strong><span class="live-weather-temp">24°C</span> · Sol e Nuvens <span class="badge-status-chip chip-azul">Tempo Bom</span></strong>
-              <span class="live-weather-detail"><i class="fa-solid fa-umbrella"></i> Chuva 10% · <i class="fa-solid fa-droplet"></i> Umid 62% · Itaquá</span>
+        <div class="dash-ticker-viewport">
+          <div class="dash-ticker-track">
+            <!-- GRUPO 1 -->
+            <div class="dash-ticker-item">
+              <i class="fa-solid fa-cloud-sun" style="color: #fbbf24;"></i>
+              <span><strong><span class="live-weather-temp">24°C</span></strong> Sol e Nuvens em Itaquaquecetuba · <span class="live-weather-meta">Chuva 10% · Umid 62%</span></span>
+              <span class="item-tag tag-blue">Tempo Bom</span>
             </div>
-          </div>
-
-          <!-- 2. TRÂNSITO SP-066 -->
-          <div class="video-stat-card">
-            <div class="stat-card-icon icon-transito-livre"><i class="fa-solid fa-traffic-light"></i></div>
-            <div class="stat-card-info">
-              <strong>SP-066 Henrique Eroles <span class="badge-status-chip chip-verde">Fluindo</span></strong>
-              <span>Tráfego Normal · 38 km/h · Sem retenções</span>
+            <div class="dash-ticker-item">
+              <i class="fa-solid fa-traffic-light" style="color: #34d399;"></i>
+              <span><strong>SP-066 (Henrique Eroles):</strong> Tráfego Normal · 38 km/h · Sem retenções</span>
+              <span class="item-tag tag-green">Fluindo</span>
             </div>
-          </div>
-
-          <!-- 3. TRÂNSITO AV. ÍTALO ADAMI -->
-          <div class="video-stat-card">
-            <div class="stat-card-icon icon-transito-atencao"><i class="fa-solid fa-car-side"></i></div>
-            <div class="stat-card-info">
-              <strong>Av. Ítalo Adami / Centro <span class="badge-status-chip chip-amarelo">Atenção</span></strong>
-              <span>Trânsito Moderado · Acesso CPTM 18 km/h</span>
+            <div class="dash-ticker-item">
+              <i class="fa-solid fa-car-side" style="color: #fbbf24;"></i>
+              <span><strong>Av. Ítalo Adami / Centro:</strong> Trânsito Moderado · Acesso CPTM 18 km/h</span>
+              <span class="item-tag tag-yellow">Atenção</span>
             </div>
-          </div>
-
-          <!-- 4. TRÂNSITO AYRTON SENNA -->
-          <div class="video-stat-card">
-            <div class="stat-card-icon icon-transito-livre"><i class="fa-solid fa-road"></i></div>
-            <div class="stat-card-info">
-              <strong>Ayrton Senna (SP-070) <span class="badge-status-chip chip-verde">Livre</span></strong>
-              <span>Km 35 ao 42 Itaquá · Pista Expressa 88 km/h</span>
+            <div class="dash-ticker-item">
+              <i class="fa-solid fa-road" style="color: #34d399;"></i>
+              <span><strong>Rod. Ayrton Senna (SP-070):</strong> Km 35-42 Itaquá · Pista Expressa 88 km/h</span>
+              <span class="item-tag tag-green">Livre</span>
             </div>
-          </div>
-
-          <!-- 5. ESTRADA SANTA ISABEL -->
-          <div class="video-stat-card">
-            <div class="stat-card-icon icon-transito-livre"><i class="fa-solid fa-signs-post"></i></div>
-            <div class="stat-card-info">
-              <strong>Estr. Sta. Isabel (SP-056) <span class="badge-status-chip chip-verde">Normal</span></strong>
-              <span>Sentido Itaquá x Arujá · Fluxo 42 km/h</span>
+            <div class="dash-ticker-item">
+              <i class="fa-solid fa-signs-post" style="color: #34d399;"></i>
+              <span><strong>Estr. Sta. Isabel (SP-056):</strong> Sentido Itaquá x Arujá · Fluxo 42 km/h</span>
+              <span class="item-tag tag-green">Normal</span>
             </div>
-          </div>
-
-          <!-- 6. FROTA 150 ÔNIBUS -->
-          <div class="video-stat-card">
-            <div class="stat-card-icon icon-frota"><i class="fa-solid fa-bus"></i></div>
-            <div class="stat-card-info">
-              <strong>150 Ônibus (142 em Linha) <span class="badge-status-chip chip-azul">Ativa</span></strong>
-              <span>Frota Operacional Ativa · Garagem Itaquá</span>
+            <div class="dash-ticker-item">
+              <i class="fa-solid fa-bus" style="color: #38bdf8;"></i>
+              <span><strong>Frota Expresso Planalto:</strong> 142 de 150 ônibus em operação · 98.4% SLA</span>
+              <span class="item-tag tag-blue">CCO Ativo</span>
             </div>
-          </div>
-
-          <!-- 7. SLA PONTUALIDADE -->
-          <div class="video-stat-card">
-            <div class="stat-card-icon icon-sla"><i class="fa-solid fa-chart-line"></i></div>
-            <div class="stat-card-info">
-              <strong>98.4% SLA Operacional <span class="badge-status-chip chip-verde">Meta 95%</span></strong>
-              <span>Pontualidade Monitorada CCO em tempo real</span>
+            <div class="dash-ticker-item">
+              <i class="fa-solid fa-route" style="color: #a78bfa;"></i>
+              <span><strong>Corredor Linha 801 (Term. Central x Sul):</strong> 32 veículos · Headway 4 min · 99.1% Pontual</span>
+              <span class="item-tag tag-green">No Horário</span>
             </div>
-          </div>
 
-          <!-- 8. CORREDOR LINHA 801 -->
-          <div class="video-stat-card">
-            <div class="stat-card-icon icon-linha"><i class="fa-solid fa-route"></i></div>
-            <div class="stat-card-info">
-              <strong>Linha 801 (Central x Sul) <span class="badge-status-chip chip-verde">99.1%</span></strong>
-              <span>32 ônibus em escala · Headway 4 min</span>
+            <!-- GRUPO 2 (DUPLICADO PARA SCROLL INFINITO CONTÍNUO SEM SALTOS) -->
+            <div class="dash-ticker-item">
+              <i class="fa-solid fa-cloud-sun" style="color: #fbbf24;"></i>
+              <span><strong><span class="live-weather-temp">24°C</span></strong> Sol e Nuvens em Itaquaquecetuba · <span class="live-weather-meta">Chuva 10% · Umid 62%</span></span>
+              <span class="item-tag tag-blue">Tempo Bom</span>
             </div>
-          </div>
-
-          <!-- 9. TERM MANOEL FEIO -->
-          <div class="video-stat-card">
-            <div class="stat-card-icon icon-transito-livre"><i class="fa-solid fa-warehouse"></i></div>
-            <div class="stat-card-info">
-              <strong>Term. Urbano Manoel Feio <span class="badge-status-chip chip-verde">Regular</span></strong>
-              <span>Conexão CPTM & Linhas Municipais</span>
+            <div class="dash-ticker-item">
+              <i class="fa-solid fa-traffic-light" style="color: #34d399;"></i>
+              <span><strong>SP-066 (Henrique Eroles):</strong> Tráfego Normal · 38 km/h · Sem retenções</span>
+              <span class="item-tag tag-green">Fluindo</span>
             </div>
-          </div>
-
-          <!-- 10. TEMPERATURAS / QUALIDADE AR -->
-          <div class="video-stat-card">
-            <div class="stat-card-icon icon-clima"><i class="fa-solid fa-temperature-half"></i></div>
-            <div class="stat-card-info">
-              <strong>Máx 29°C / Mín 19°C <span class="badge-status-chip chip-azul">Estável</span></strong>
-              <span>Vento 14 km/h E · Qualidade do Ar: Boa</span>
+            <div class="dash-ticker-item">
+              <i class="fa-solid fa-car-side" style="color: #fbbf24;"></i>
+              <span><strong>Av. Ítalo Adami / Centro:</strong> Trânsito Moderado · Acesso CPTM 18 km/h</span>
+              <span class="item-tag tag-yellow">Atenção</span>
             </div>
-          </div>
-
-          <!-- GRUPO 2 (DUPLICADO PARA SCROLL INFINITO CONTÍNUO SEM SALTOS) -->
-          <!-- 1. CLIMA EM TEMPO REAL -->
-          <div class="video-stat-card">
-            <div class="stat-card-icon icon-clima"><i class="fa-solid fa-cloud-sun"></i></div>
-            <div class="stat-card-info">
-              <strong><span class="live-weather-temp">24°C</span> · Sol e Nuvens <span class="badge-status-chip chip-azul">Tempo Bom</span></strong>
-              <span class="live-weather-detail"><i class="fa-solid fa-umbrella"></i> Chuva 10% · <i class="fa-solid fa-droplet"></i> Umid 62% · Itaquá</span>
+            <div class="dash-ticker-item">
+              <i class="fa-solid fa-road" style="color: #34d399;"></i>
+              <span><strong>Rod. Ayrton Senna (SP-070):</strong> Km 35-42 Itaquá · Pista Expressa 88 km/h</span>
+              <span class="item-tag tag-green">Livre</span>
             </div>
-          </div>
-
-          <!-- 2. TRÂNSITO SP-066 -->
-          <div class="video-stat-card">
-            <div class="stat-card-icon icon-transito-livre"><i class="fa-solid fa-traffic-light"></i></div>
-            <div class="stat-card-info">
-              <strong>SP-066 Henrique Eroles <span class="badge-status-chip chip-verde">Fluindo</span></strong>
-              <span>Tráfego Normal · 38 km/h · Sem retenções</span>
+            <div class="dash-ticker-item">
+              <i class="fa-solid fa-signs-post" style="color: #34d399;"></i>
+              <span><strong>Estr. Sta. Isabel (SP-056):</strong> Sentido Itaquá x Arujá · Fluxo 42 km/h</span>
+              <span class="item-tag tag-green">Normal</span>
             </div>
-          </div>
-
-          <!-- 3. TRÂNSITO AV. ÍTALO ADAMI -->
-          <div class="video-stat-card">
-            <div class="stat-card-icon icon-transito-atencao"><i class="fa-solid fa-car-side"></i></div>
-            <div class="stat-card-info">
-              <strong>Av. Ítalo Adami / Centro <span class="badge-status-chip chip-amarelo">Atenção</span></strong>
-              <span>Trânsito Moderado · Acesso CPTM 18 km/h</span>
+            <div class="dash-ticker-item">
+              <i class="fa-solid fa-bus" style="color: #38bdf8;"></i>
+              <span><strong>Frota Expresso Planalto:</strong> 142 de 150 ônibus em operação · 98.4% SLA</span>
+              <span class="item-tag tag-blue">CCO Ativo</span>
             </div>
-          </div>
-
-          <!-- 4. TRÂNSITO AYRTON SENNA -->
-          <div class="video-stat-card">
-            <div class="stat-card-icon icon-transito-livre"><i class="fa-solid fa-road"></i></div>
-            <div class="stat-card-info">
-              <strong>Ayrton Senna (SP-070) <span class="badge-status-chip chip-verde">Livre</span></strong>
-              <span>Km 35 ao 42 Itaquá · Pista Expressa 88 km/h</span>
-            </div>
-          </div>
-
-          <!-- 5. ESTRADA SANTA ISABEL -->
-          <div class="video-stat-card">
-            <div class="stat-card-icon icon-transito-livre"><i class="fa-solid fa-signs-post"></i></div>
-            <div class="stat-card-info">
-              <strong>Estr. Sta. Isabel (SP-056) <span class="badge-status-chip chip-verde">Normal</span></strong>
-              <span>Sentido Itaquá x Arujá · Fluxo 42 km/h</span>
-            </div>
-          </div>
-
-          <!-- 6. FROTA 150 ÔNIBUS -->
-          <div class="video-stat-card">
-            <div class="stat-card-icon icon-frota"><i class="fa-solid fa-bus"></i></div>
-            <div class="stat-card-info">
-              <strong>150 Ônibus (142 em Linha) <span class="badge-status-chip chip-azul">Ativa</span></strong>
-              <span>Frota Operacional Ativa · Garagem Itaquá</span>
-            </div>
-          </div>
-
-          <!-- 7. SLA PONTUALIDADE -->
-          <div class="video-stat-card">
-            <div class="stat-card-icon icon-sla"><i class="fa-solid fa-chart-line"></i></div>
-            <div class="stat-card-info">
-              <strong>98.4% SLA Operacional <span class="badge-status-chip chip-verde">Meta 95%</span></strong>
-              <span>Pontualidade Monitorada CCO em tempo real</span>
-            </div>
-          </div>
-
-          <!-- 8. CORREDOR LINHA 801 -->
-          <div class="video-stat-card">
-            <div class="stat-card-icon icon-linha"><i class="fa-solid fa-route"></i></div>
-            <div class="stat-card-info">
-              <strong>Linha 801 (Central x Sul) <span class="badge-status-chip chip-verde">99.1%</span></strong>
-              <span>32 ônibus em escala · Headway 4 min</span>
-            </div>
-          </div>
-
-          <!-- 9. TERM MANOEL FEIO -->
-          <div class="video-stat-card">
-            <div class="stat-card-icon icon-transito-livre"><i class="fa-solid fa-warehouse"></i></div>
-            <div class="stat-card-info">
-              <strong>Term. Urbano Manoel Feio <span class="badge-status-chip chip-verde">Regular</span></strong>
-              <span>Conexão CPTM & Linhas Municipais</span>
-            </div>
-          </div>
-
-          <!-- 10. TEMPERATURAS / QUALIDADE AR -->
-          <div class="video-stat-card">
-            <div class="stat-card-icon icon-clima"><i class="fa-solid fa-temperature-half"></i></div>
-            <div class="stat-card-info">
-              <strong>Máx 29°C / Mín 19°C <span class="badge-status-chip chip-azul">Estável</span></strong>
-              <span>Vento 14 km/h E · Qualidade do Ar: Boa</span>
+            <div class="dash-ticker-item">
+              <i class="fa-solid fa-route" style="color: #a78bfa;"></i>
+              <span><strong>Corredor Linha 801 (Term. Central x Sul):</strong> 32 veículos · Headway 4 min · 99.1% Pontual</span>
+              <span class="item-tag tag-green">No Horário</span>
             </div>
           </div>
         </div>
@@ -1033,8 +1011,8 @@
         document.querySelectorAll('.live-weather-temp').forEach(el => {
           el.textContent = `${temp}°C`;
         });
-        document.querySelectorAll('.live-weather-detail').forEach(el => {
-          el.innerHTML = `<i class="fa-solid fa-umbrella"></i> Chuva ${rain}mm · <i class="fa-solid fa-droplet"></i> Umid ${hum}% · Vento ${wind}km/h`;
+        document.querySelectorAll('.live-weather-meta').forEach(el => {
+          el.textContent = `Chuva ${rain}mm · Umid ${hum}% · Vento ${wind}km/h`;
         });
       }
     } catch (err) {
