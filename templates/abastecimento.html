@@ -329,16 +329,49 @@
     background: #0f172a;
     color: #f8fafc;
     border-radius: 9px;
-    padding: 12px 16px;
+    padding: 12px 14px;
     margin-bottom: 14px;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 10px;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
     border: 1px solid #334155;
   }
-  @media (max-width: 680px) { .live-calc-box { grid-template-columns: repeat(2, 1fr); } }
-  .lc-item span { display: block; font-size: 9.5px; color: #94a3b8; text-transform: uppercase; font-weight: 700; }
-  .lc-item strong { display: block; font-size: 14px; color: #38bdf8; margin-top: 2px; font-weight: 800; }
+  @media (max-width: 720px) { .live-calc-box { grid-template-columns: repeat(3, 1fr); } }
+  .lc-item span { display: block; font-size: 9px; color: #94a3b8; text-transform: uppercase; font-weight: 700; }
+  .lc-item strong { display: block; font-size: 13px; color: #38bdf8; margin-top: 2px; font-weight: 800; }
+
+  /* CARDS LADO A LADO: DIESEL + ARLA 32 EM TELA ÚNICA */
+  .insumos-split-grid {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  @media (max-width: 680px) { .insumos-split-grid { grid-template-columns: 1fr; } }
+  .insumo-box {
+    border-radius: 9px;
+    padding: 12px 14px;
+    border: 1px solid #cbd5e1;
+  }
+  .insumo-box-diesel {
+    background: linear-gradient(180deg, #f0f9ff 0%, #ffffff 100%);
+    border-color: #bae6fd;
+  }
+  .insumo-box-arla {
+    background: linear-gradient(180deg, #f0fdfa 0%, #ffffff 100%);
+    border-color: #99f6e4;
+  }
+  .insumo-box-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px dashed rgba(148, 163, 184, 0.35);
+    font-size: 11.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
 
   .validation-alert {
     display: none;
@@ -1035,8 +1068,9 @@
         <div class="live-calc-box">
           <div class="lc-item"><span>KM Anterior</span><strong id="lcKmAnt">--</strong></div>
           <div class="lc-item"><span>KM Rodado</span><strong id="lcKmRod">--</strong></div>
-          <div class="lc-item"><span>Média Calc.</span><strong id="lcMedia">--</strong></div>
+          <div class="lc-item"><span>Média Diesel</span><strong id="lcMedia">--</strong></div>
           <div class="lc-item"><span>Custo / KM</span><strong id="lcCustoKm">--</strong></div>
+          <div class="lc-item"><span>Arla / Diesel</span><strong id="lcArlaPct" style="color: #2dd4bf;">--</strong></div>
           <div class="lc-item"><span>Gasto Total</span><strong id="lcTotal" style="color: #34d399;">R$ 0,00</strong></div>
         </div>
 
@@ -1115,15 +1149,11 @@
             </select>
           </div>
           <div>
-            <label class="f-label">Combustível / Insumo *</label>
-            <select name="tipo_combustivel" id="selCombustivel" class="f-select" required onchange="recalcularLive()">
-              <option value="Diesel S10">Diesel S10</option>
-              <option value="Diesel S500">Diesel S500</option>
-              <option value="Arla 32">Arla 32 (Separado do km/L)</option>
-            </select>
+            <label class="f-label">KM Atual (Hodômetro)</label>
+            <input type="number" step="0.1" name="km_atual" id="inpKmAtual" class="f-input" placeholder="Ex: 118820 (obrig. p/ Diesel)" oninput="recalcularLive()">
           </div>
           <div>
-            <label class="f-label">Tanque Cheio? *</label>
+            <label class="f-label">Tanque Cheio? (Diesel)</label>
             <select name="tanque_cheio" id="selTanqueCheio" class="f-select" onchange="recalcularLive()">
               <option value="Sim">Sim (Completou automático)</option>
               <option value="Não">Não (Abastecimento parcial)</option>
@@ -1131,18 +1161,49 @@
           </div>
         </div>
 
-        <div class="f-row-3">
-          <div>
-            <label class="f-label">KM Atual (Hodômetro) *</label>
-            <input type="number" step="0.1" name="km_atual" id="inpKmAtual" class="f-input" placeholder="Ex: 118820" oninput="recalcularLive()" required>
+        <!-- TELA ÚNICA: DIESEL + ARLA 32 (PREENCHA DIESEL, ARLA OU AMBOS EM 1 LANÇAMENTO) -->
+        <div class="insumos-split-grid">
+          <!-- BLOCO DIESEL -->
+          <div class="insumo-box insumo-box-diesel">
+            <div class="insumo-box-head" style="color: #0369a1;">
+              <span><i class="fa-solid fa-gas-pump"></i> Combustível Diesel</span>
+              <span style="font-size: 9.5px; color: #64748b; font-weight: 700;">Opcional se for só Arla</span>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
+              <div>
+                <label class="f-label">Tipo Diesel</label>
+                <select name="tipo_combustivel" id="selTipoDiesel" class="f-select" onchange="recalcularLive()">
+                  <option value="Diesel S10">Diesel S10</option>
+                  <option value="Diesel S500">Diesel S500</option>
+                </select>
+              </div>
+              <div>
+                <label class="f-label">Litros Diesel</label>
+                <input type="number" step="0.01" name="litros_diesel" id="inpLitrosDiesel" class="f-input" placeholder="Ex: 132.50" oninput="recalcularLive()">
+              </div>
+              <div>
+                <label class="f-label">R$/L Diesel</label>
+                <input type="number" step="0.01" name="valor_unitario_diesel" id="inpValorDiesel" class="f-input" value="5.84" placeholder="5.84" oninput="recalcularLive()">
+              </div>
+            </div>
           </div>
-          <div>
-            <label class="f-label">Litros Abastecidos *</label>
-            <input type="number" step="0.01" name="litros" id="inpLitros" class="f-input" placeholder="Ex: 132.50" oninput="recalcularLive()" required>
-          </div>
-          <div>
-            <label class="f-label">Valor Unitário (R$/L) *</label>
-            <input type="number" step="0.01" name="valor_unitario" id="inpValorUnit" class="f-input" placeholder="Ex: 5.84" oninput="recalcularLive()" required>
+
+          <!-- BLOCO ARLA 32 -->
+          <div class="insumo-box insumo-box-arla">
+            <div class="insumo-box-head" style="color: #0f766e;">
+              <span><i class="fa-solid fa-flask"></i> Arla 32 (Insumo SCR)</span>
+              <span id="badgeArlaLive" style="font-size: 9.5px; color: #0f766e; font-weight: 700;">Opcional (Ideal 3–5%)</span>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+              <div>
+                <label class="f-label">Litros Arla 32</label>
+                <input type="number" step="0.01" name="litros_arla" id="inpLitrosArla" class="f-input" placeholder="Ex: 15.00" oninput="recalcularLive()">
+              </div>
+              <div>
+                <label class="f-label">R$/L Arla 32</label>
+                <input type="number" step="0.01" name="valor_unitario_arla" id="inpValorArla" class="f-input" value="3.45" placeholder="3.45" oninput="recalcularLive()">
+              </div>
+            </div>
           </div>
         </div>
 
@@ -1380,21 +1441,42 @@
     if (!opt || !opt.value) return;
     const comb = opt.dataset.comb;
     const preco = opt.dataset.preco;
-    if (comb) document.getElementById('selCombustivel').value = comb;
-    if (preco) document.getElementById('inpValorUnit').value = parseFloat(preco).toFixed(2);
+    if (comb === 'Arla 32') {
+      if (preco) document.getElementById('inpValorArla').value = parseFloat(preco).toFixed(2);
+    } else {
+      if (comb) document.getElementById('selTipoDiesel').value = comb;
+      if (preco) document.getElementById('inpValorDiesel').value = parseFloat(preco).toFixed(2);
+    }
     recalcularLive();
   }
 
   function recalcularLive() {
-    const comb = document.getElementById('selCombustivel').value;
     const tanqueCheio = document.getElementById('selTanqueCheio').value;
     const kmAtual = parseFloat(document.getElementById('inpKmAtual').value || '0');
-    const litros = parseFloat(document.getElementById('inpLitros').value || '0');
-    const vUnit = parseFloat(document.getElementById('inpValorUnit').value || '0');
+    const litrosDiesel = parseFloat(document.getElementById('inpLitrosDiesel').value || '0');
+    const vUnitDiesel = parseFloat(document.getElementById('inpValorDiesel').value || '0');
+    const litrosArla = parseFloat(document.getElementById('inpLitrosArla').value || '0');
+    const vUnitArla = parseFloat(document.getElementById('inpValorArla').value || '0');
     const virada = document.getElementById('chkVirada').checked;
 
-    const total = (litros > 0 && vUnit > 0) ? (litros * vUnit) : 0;
-    document.getElementById('lcTotal').textContent = 'R$ ' + total.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const totalDiesel = (litrosDiesel > 0 && vUnitDiesel > 0) ? (litrosDiesel * vUnitDiesel) : 0;
+    const totalArla = (litrosArla > 0 && vUnitArla > 0) ? (litrosArla * vUnitArla) : 0;
+    const totalGeral = totalDiesel + totalArla;
+    document.getElementById('lcTotal').textContent = 'R$ ' + totalGeral.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    // Relação Arla / Diesel ao vivo
+    const arlaBadge = document.getElementById('badgeArlaLive');
+    if (litrosDiesel > 0 && litrosArla > 0) {
+      const pctArla = (litrosArla / litrosDiesel) * 100;
+      document.getElementById('lcArlaPct').textContent = pctArla.toFixed(1) + '%';
+      arlaBadge.textContent = `${pctArla.toFixed(1)}% do Diesel (Ideal 3–5%)`;
+    } else if (litrosArla > 0) {
+      document.getElementById('lcArlaPct').textContent = `${litrosArla} L`;
+      arlaBadge.textContent = 'Somente Arla 32';
+    } else {
+      document.getElementById('lcArlaPct').textContent = '--';
+      arlaBadge.textContent = 'Opcional (Ideal 3–5%)';
+    }
 
     const alHodo = document.getElementById('alertaHodometro');
     const alAnom = document.getElementById('alertaAnomalia');
@@ -1408,19 +1490,20 @@
     btnSalvar.disabled = false;
     btnSalvar.style.opacity = '1';
 
-    if (comb === 'Arla 32') {
-      document.getElementById('lcKmRod').textContent = 'Arla 32';
-      document.getElementById('lcMedia').textContent = 'Separado';
+    // Se for SOMENTE Arla 32 (sem Diesel)
+    if (litrosDiesel <= 0 && litrosArla > 0) {
+      document.getElementById('lcKmRod').textContent = 'Só Arla 32';
+      document.getElementById('lcMedia').textContent = 'Não altera';
       document.getElementById('lcCustoKm').textContent = '--';
       document.getElementById('inpKmAtual').required = false;
       return;
-    } else {
-      document.getElementById('inpKmAtual').required = true;
     }
 
+    // Se tiver Diesel, KM Atual é obrigatório
+    document.getElementById('inpKmAtual').required = (litrosDiesel > 0);
     if (!veicAtual.selecionado) return;
 
-    if (kmAtual > 0) {
+    if (kmAtual > 0 && litrosDiesel > 0) {
       if (kmAtual <= veicAtual.km && !virada) {
         bloqueioHodometro = true;
         document.getElementById('txtAlertaHodometro').textContent =
@@ -1437,16 +1520,16 @@
       const kmRod = virada ? kmAtual : (kmAtual - veicAtual.km);
       document.getElementById('lcKmRod').textContent = Math.round(kmRod).toLocaleString('pt-BR') + ' km';
 
-      if (litros > 0 && kmRod > 0) {
-        const custoKm = total > 0 ? (total / kmRod) : 0;
+      if (kmRod > 0) {
+        const custoKm = totalDiesel > 0 ? (totalDiesel / kmRod) : 0;
         document.getElementById('lcCustoKm').textContent = 'R$ ' + custoKm.toFixed(2).replace('.', ',');
 
         let alertas = [];
-        if (litros > veicAtual.cap) {
-          alertas.push(`Litragem (${litros}L) ultrapassa a capacidade do tanque (${veicAtual.cap}L)`);
+        if (litrosDiesel > veicAtual.cap) {
+          alertas.push(`Litragem Diesel (${litrosDiesel}L) ultrapassa a capacidade do tanque (${veicAtual.cap}L)`);
         }
         if (tanqueCheio === 'Sim') {
-          const media = kmRod / litros;
+          const media = kmRod / litrosDiesel;
           const desvio = ((media - veicAtual.meta) / veicAtual.meta) * 100;
           document.getElementById('lcMedia').textContent = `${media.toFixed(2)} km/L (${desvio >= 0 ? '+' : ''}${desvio.toFixed(0)}%)`;
           if (media < 1.5 || media > 6.0) {
@@ -1466,10 +1549,26 @@
           alAnom.classList.add('show');
         }
       }
+    } else {
+      document.getElementById('lcKmRod').textContent = '--';
+      document.getElementById('lcMedia').textContent = '--';
+      document.getElementById('lcCustoKm').textContent = '--';
     }
   }
 
   function validarEnvioAbastecimento(e) {
+    const litrosDiesel = parseFloat(document.getElementById('inpLitrosDiesel').value || '0');
+    const litrosArla = parseFloat(document.getElementById('inpLitrosArla').value || '0');
+    if (litrosDiesel <= 0 && litrosArla <= 0) {
+      e.preventDefault();
+      alert('Informe pelo menos uma quantidade: Litros de Diesel, Litros de Arla 32, ou ambos!');
+      return false;
+    }
+    if (litrosDiesel > 0 && parseFloat(document.getElementById('inpKmAtual').value || '0') <= 0) {
+      e.preventDefault();
+      alert('Para abastecimento de Diesel, o campo KM Atual (Hodômetro) é obrigatório.');
+      return false;
+    }
     if (bloqueioHodometro) {
       e.preventDefault();
       alert('Salvamento bloqueado pela trava de hodômetro! Corrija o KM Atual ou marque Troca/Virada de Hodômetro.');

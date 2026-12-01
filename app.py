@@ -3211,21 +3211,38 @@ def abastecimento_novo():
     itinerario_id = request.form.get("itinerario_id", "").strip() or None
     motorista_id = request.form.get("motorista_id", "").strip() or None
     posto_id = request.form.get("posto_id", "").strip() or None
-    tipo_combustivel = request.form.get("tipo_combustivel", "Diesel S10").strip()
+    tipo_diesel = request.form.get("tipo_combustivel", "Diesel S10").strip()
+    if tipo_diesel not in ("Diesel S10", "Diesel S500"):
+        tipo_diesel = "Diesel S10"
+
     data_hora_raw = request.form.get("data_hora", "").strip()
     data_hora = data_hora_raw.replace("T", " ")[:16] if data_hora_raw else datetime.now().strftime("%Y-%m-%d %H:%M")
 
     km_atual = _parse_float_br(request.form.get("km_atual"), 0.0)
-    litros = _parse_float_br(request.form.get("litros"), 0.0)
-    valor_unitario = _parse_float_br(request.form.get("valor_unitario"), 0.0)
-    valor_total_in = _parse_float_br(request.form.get("valor_total"), 0.0)
+    # Campos unificados (Diesel + Arla 32 na mesma tela) com retrocompatibilidade
+    litros_diesel = _parse_float_br(request.form.get("litros_diesel"), 0.0)
+    valor_unit_diesel = _parse_float_br(request.form.get("valor_unitario_diesel"), 0.0)
+    litros_arla = _parse_float_br(request.form.get("litros_arla"), 0.0)
+    valor_unit_arla = _parse_float_br(request.form.get("valor_unitario_arla"), 3.45)
+
+    # Retrocompatibilidade com chamadas antigas usando "litros"
+    if litros_diesel <= 0 and litros_arla <= 0:
+        leg_lit = _parse_float_br(request.form.get("litros"), 0.0)
+        leg_vu = _parse_float_br(request.form.get("valor_unitario"), 0.0)
+        if request.form.get("tipo_combustivel") == "Arla 32":
+            litros_arla = leg_lit
+            valor_unit_arla = leg_vu if leg_vu > 0 else 3.45
+        else:
+            litros_diesel = leg_lit
+            valor_unit_diesel = leg_vu
+
     tanque_cheio = request.form.get("tanque_cheio", "Sim").strip()
     virada_hodometro = 1 if request.form.get("virada_hodometro") in ("1", "on", "Sim", "true") else 0
     observacoes = request.form.get("observacoes", "").strip()
     apontador = session.get("user_name") or session.get("nome") or "Apontador Garagem"
 
-    if not veiculo_id or litros <= 0:
-        flash("Erro de validação: Selecione o ônibus e informe uma quantidade de litros maior que zero.", "danger")
+    if not veiculo_id or (litros_diesel <= 0 and litros_arla <= 0):
+        flash("Erro de validação: Selecione o ônibus e informe Litros de Diesel, Litros de Arla 32, ou ambos.", "danger")
         return redirect(url_for("abastecimento_view"))
 
     conn = get_db()
@@ -3248,7 +3265,6 @@ def abastecimento_novo():
     last_row = c.fetchone()
     km_anterior = float(last_row[0]) if last_row else float(veic.get("km_atual_referencia") or 0.0)
 
-    # Buscar metadados de itinerário, motorista e posto
     linha_nome = "Não Informada"
     if itinerario_id:
         c.execute("SELECT nome FROM abastecimento_itinerarios WHERE id = ?", (itinerario_id,))
@@ -3266,24 +3282,18 @@ def abastecimento_novo():
     posto_nome = "Garagem Interna"
     posto_preco_padrao = 5.84
     if posto_id:
-        c.execute("SELECT nome, custo_medio_litro FROM abastecimento_postos WHERE id = ?", (posto_id,))
+        c.execute("SELECT nome, custo_medio_litro, combustivel_padrao FROM abastecimento_postos WHERE id = ?", (posto_id,))
         row_p = c.fetchone()
         if row_p:
             posto_nome = row_p[0]
-            posto_preco_padrao = float(row_p[1] or 5.84)
+            if row_p[2] != "Arla 32":
+                posto_preco_padrao = float(row_p[1] or 5.84)
 
-    # Resolver valor unitário e valor total automaticamente
-    if valor_unitario <= 0 and valor_total_in > 0:
-        valor_unitario = round(valor_total_in / litros, 4)
-    elif valor_unitario <= 0:
-        valor_unitario = posto_preco_padrao
-    valor_total = round(valor_total_in if valor_total_in > 0 else (litros * valor_unitario), 2)
-
-    # TRAVA DE SEGURANÇA 1: HODÔMETRO MENOR OU IGUAL (apenas para combustível principal)
-    if tipo_combustivel != "Arla 32":
+    # TRAVA DE SEGURANÇA: Validar Hodômetro antes de salvar qualquer coisa se houver Diesel
+    if litros_diesel > 0:
         if km_atual <= 0:
             conn.close()
-            flash("Erro de validação: Informe o KM Atual (Hodômetro) do ônibus.", "danger")
+            flash("Erro de validação: Para abastecimento de Diesel, informe o KM Atual (Hodômetro) do ônibus.", "danger")
             return redirect(url_for("abastecimento_view"))
         if km_atual <= km_anterior and not virada_hodometro:
             conn.close()
@@ -3294,19 +3304,40 @@ def abastecimento_novo():
             )
             return redirect(url_for("abastecimento_view"))
 
+    # Upload opcional de foto do comprovante / hodômetro (compartilhado se lançar Diesel + Arla juntos)
+    foto_rel = None
+    file_obj = request.files.get("foto_comprovante")
+    if file_obj and file_obj.filename:
+        fname = secure_filename(file_obj.filename)
+        ext = fname.rsplit(".", 1)[-1].lower() if "." in fname else ""
+        if ext in ALLOWED_PROOF_EXTS:
+            unique_name = f"ab_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{random.randint(100,999)}.{ext}"
+            save_path = os.path.join(ABASTECIMENTO_UPLOAD_DIR, unique_name)
+            file_obj.save(save_path)
+            foto_rel = f"/static/uploads/abastecimento/{unique_name}"
+
+    base_prot = f"AB-{datetime.now().strftime('%Y%m%d')}-{random.randint(1000, 9999)}"
+    status_auditoria_final = "Validado"
+    alerta_final = "Normal"
+    itens_salvos = []
+
+    # 1) SALVAR DIESEL (se informado)
+    if litros_diesel > 0:
+        if valor_unit_diesel <= 0:
+            valor_unit_diesel = posto_preco_padrao
+        valor_total_d = round(litros_diesel * valor_unit_diesel, 2)
         km_rodado = round(km_atual if virada_hodometro else (km_atual - km_anterior), 1)
         meta_ref = float(veic.get("meta_kml") or 2.80)
-        if tanque_cheio == "Sim" and km_rodado > 0 and litros > 0:
-            media_kml = round(km_rodado / litros, 2)
+        if tanque_cheio == "Sim" and km_rodado > 0:
+            media_kml = round(km_rodado / litros_diesel, 2)
             desvio_meta_pct = round(((media_kml - meta_ref) / meta_ref) * 100.0, 1)
         else:
             media_kml = None
             desvio_meta_pct = None
-        custo_por_km = round(valor_total / km_rodado, 2) if km_rodado > 0 else None
+        custo_por_km = round(valor_total_d / km_rodado, 2) if km_rodado > 0 else None
 
-        # TRAVAS DE ANOMALIA (CAPACIDADE DO TANQUE E AUTONOMIA IMPROVÁVEL)
         cap_tanque = float(veic.get("capacidade_tanque") or 300.0)
-        if litros > cap_tanque:
+        if litros_diesel > cap_tanque:
             alerta_anomalia = "Alerta Capacidade"
             status_auditoria = "Pendente Auditoria"
         elif virada_hodometro:
@@ -3322,60 +3353,71 @@ def abastecimento_novo():
             alerta_anomalia = "Normal"
             status_auditoria = "Validado"
 
-        # Atualizar referência de hodômetro do ônibus
+        status_auditoria_final = status_auditoria
+        alerta_final = alerta_anomalia
+
         c.execute("UPDATE abastecimento_veiculos SET km_atual_referencia = ? WHERE id = ?", (km_atual, veic["id"]))
-    else:
-        # ARLA 32: separado do cálculo de km/L de Diesel
-        km_atual = km_atual if km_atual > 0 else km_anterior
-        km_rodado = 0.0
-        meta_ref = None
-        media_kml = None
-        custo_por_km = None
-        desvio_meta_pct = None
-        alerta_anomalia = "Arla 32"
-        status_auditoria = "Validado"
-
-    # Upload opcional de foto do comprovante / hodômetro
-    foto_rel = None
-    file_obj = request.files.get("foto_comprovante")
-    if file_obj and file_obj.filename:
-        fname = secure_filename(file_obj.filename)
-        ext = fname.rsplit(".", 1)[-1].lower() if "." in fname else ""
-        if ext in ALLOWED_PROOF_EXTS:
-            unique_name = f"ab_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{random.randint(100,999)}.{ext}"
-            save_path = os.path.join(ABASTECIMENTO_UPLOAD_DIR, unique_name)
-            file_obj.save(save_path)
-            foto_rel = f"/static/uploads/abastecimento/{unique_name}"
-
-    protocolo = f"AB-{datetime.now().strftime('%Y%m%d')}-{random.randint(1000, 9999)}"
-    c.execute("""
-        INSERT INTO abastecimento_lancamentos (
-            protocolo, data_hora, veiculo_id, prefixo, placa,
+        c.execute("""
+            INSERT INTO abastecimento_lancamentos (
+                protocolo, data_hora, veiculo_id, prefixo, placa,
+                itinerario_id, linha_nome, motorista_id, motorista_nome,
+                posto_id, posto_nome, tipo_combustivel,
+                km_anterior, km_atual, km_rodado, virada_hodometro,
+                litros, valor_unitario, valor_total, tanque_cheio,
+                media_kml, custo_por_km, meta_kml_ref, desvio_meta_pct,
+                alerta_anomalia, foto_comprovante, observacoes, apontador_nome,
+                status_auditoria
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            base_prot, data_hora, veic["id"], veic["prefixo"], veic["placa"],
             itinerario_id, linha_nome, motorista_id, motorista_nome,
-            posto_id, posto_nome, tipo_combustivel,
+            posto_id, posto_nome, tipo_diesel,
             km_anterior, km_atual, km_rodado, virada_hodometro,
-            litros, valor_unitario, valor_total, tanque_cheio,
-            media_kml, custo_por_km, meta_kml_ref, desvio_meta_pct,
-            alerta_anomalia, foto_comprovante, observacoes, apontador_nome,
+            round(litros_diesel, 2), round(valor_unit_diesel, 2), valor_total_d, tanque_cheio,
+            media_kml, custo_por_km, meta_ref, desvio_meta_pct,
+            alerta_anomalia, foto_rel, observacoes, apontador,
             status_auditoria
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """, (
-        protocolo, data_hora, veic["id"], veic["prefixo"], veic["placa"],
-        itinerario_id, linha_nome, motorista_id, motorista_nome,
-        posto_id, posto_nome, tipo_combustivel,
-        km_anterior, km_atual, km_rodado, virada_hodometro,
-        round(litros, 2), round(valor_unitario, 2), valor_total, tanque_cheio,
-        media_kml, custo_por_km, meta_ref, desvio_meta_pct,
-        alerta_anomalia, foto_rel, observacoes, apontador,
-        status_auditoria
-    ))
+        ))
+        itens_salvos.append(f"{litros_diesel:.1f}L {tipo_diesel}")
+
+    # 2) SALVAR ARLA 32 (se informado — separado do cálculo de km/L de Diesel!)
+    if litros_arla > 0:
+        if valor_unit_arla <= 0:
+            valor_unit_arla = 3.45
+        valor_total_a = round(litros_arla * valor_unit_arla, 2)
+        km_ref_arla = km_atual if km_atual > 0 else km_anterior
+        prot_arla = f"{base_prot}-A" if litros_diesel > 0 else base_prot
+        obs_arla = observacoes if observacoes else ("Lançado junto com Diesel " + base_prot if litros_diesel > 0 else "Reposição avulsa de Arla 32.")
+
+        c.execute("""
+            INSERT INTO abastecimento_lancamentos (
+                protocolo, data_hora, veiculo_id, prefixo, placa,
+                itinerario_id, linha_nome, motorista_id, motorista_nome,
+                posto_id, posto_nome, tipo_combustivel,
+                km_anterior, km_atual, km_rodado, virada_hodometro,
+                litros, valor_unitario, valor_total, tanque_cheio,
+                media_kml, custo_por_km, meta_kml_ref, desvio_meta_pct,
+                alerta_anomalia, foto_comprovante, observacoes, apontador_nome,
+                status_auditoria
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Arla 32', ?, ?, 0, 0, ?, ?, ?, 'Sim', NULL, NULL, NULL, NULL, 'Arla 32', ?, ?, ?, 'Validado')
+        """, (
+            prot_arla, data_hora, veic["id"], veic["prefixo"], veic["placa"],
+            itinerario_id, linha_nome, motorista_id, motorista_nome,
+            posto_id, posto_nome,
+            km_ref_arla, km_ref_arla,
+            round(litros_arla, 2), round(valor_unit_arla, 2), valor_total_a,
+            foto_rel, obs_arla, apontador
+        ))
+        itens_salvos.append(f"{litros_arla:.1f}L Arla 32")
+
     conn.commit()
     conn.close()
 
-    if status_auditoria == "Pendente Auditoria":
-        flash(f"Abastecimento {protocolo} (Carro {veic['prefixo']}) salvo com {alerta_anomalia}! Encaminhado para auditoria da Diretoria/Gerência.", "warning")
+    resumo_itens = " + ".join(itens_salvos)
+    if status_auditoria_final == "Pendente Auditoria":
+        flash(f"Abastecimento {base_prot} ({resumo_itens} — Carro {veic['prefixo']}) salvo com {alerta_final}! Encaminhado para auditoria da Diretoria/Gerência.", "warning")
     else:
-        flash(f"Abastecimento {protocolo} do Carro {veic['prefixo']} ({veic['placa']}) registrado com sucesso!", "success")
+        flash(f"Abastecimento {base_prot} ({resumo_itens} — Carro {veic['prefixo']} / {veic['placa']}) registrado em lançamento único com sucesso!", "success")
     return redirect(url_for("abastecimento_view"))
 
 
