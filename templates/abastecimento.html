@@ -392,7 +392,7 @@
       </a>
     </div>
 
-    <a href="/abastecimento/exportar?periodo={{ periodo_atual }}&veiculo={{ veiculo_atual }}&itinerario={{ itin_atual }}&combustivel={{ comb_atual }}&auditoria={{ aud_atual }}"
+    <a href="/abastecimento/exportar?ano={{ ano_atual }}&mes={{ mes_atual }}&dia={{ dia_atual }}&veiculo={{ veiculo_atual }}&itinerario={{ itin_atual }}&combustivel={{ comb_atual }}&auditoria={{ aud_atual }}"
       style="background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; padding: 9px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
       <i class="fa-solid fa-file-excel" style="color: #059669;"></i> Exportar CSV/Excel
     </a>
@@ -442,17 +442,46 @@
   </div>
 </div>
 
-<!-- BARRA DE FILTROS TEMPORAIS (DIA / SEMANA / MÊS) + OPERACIONAIS -->
+<!-- BARRA DE FILTROS (DIA / MÊS / ANO) + OPERACIONAIS -->
 <form method="GET" action="/abastecimento" class="ab-filter-bar" id="formFiltrosAbast">
-  <input type="hidden" name="periodo" id="inputPeriodo" value="{{ periodo_atual }}">
-  <div class="ab-period-pills">
-    <span style="font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase; margin-right: 4px;">
-      <i class="fa-regular fa-calendar"></i> Visão:
+  <div class="ab-select-filters">
+    <span style="font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase; display: inline-flex; align-items: center; gap: 5px;">
+      <i class="fa-solid fa-calendar-days" style="color: #0284c7;"></i> Período:
     </span>
-    <a href="/abastecimento?periodo=dia&veiculo={{ veiculo_atual }}&itinerario={{ itin_atual }}&combustivel={{ comb_atual }}&auditoria={{ aud_atual }}" class="ab-pill {% if periodo_atual == 'dia' %}active{% endif %}">Hoje (Dia)</a>
-    <a href="/abastecimento?periodo=semana&veiculo={{ veiculo_atual }}&itinerario={{ itin_atual }}&combustivel={{ comb_atual }}&auditoria={{ aud_atual }}" class="ab-pill {% if periodo_atual == 'semana' %}active{% endif %}">Últimos 7 Dias (Semana)</a>
-    <a href="/abastecimento?periodo=mes&veiculo={{ veiculo_atual }}&itinerario={{ itin_atual }}&combustivel={{ comb_atual }}&auditoria={{ aud_atual }}" class="ab-pill {% if periodo_atual == 'mes' %}active{% endif %}">Últimos 30 Dias (Mês)</a>
-    <a href="/abastecimento?periodo=todos&veiculo={{ veiculo_atual }}&itinerario={{ itin_atual }}&combustivel={{ comb_atual }}&auditoria={{ aud_atual }}" class="ab-pill {% if periodo_atual == 'todos' %}active{% endif %}">Todo Histórico</a>
+
+    <!-- FILTRO DIA -->
+    <select name="dia" class="ab-select" onchange="this.form.submit()" title="Filtrar por Dia">
+      <option value="Todos" {% if dia_atual == 'Todos' %}selected{% endif %}>Dia: Todos</option>
+      {% for d in range(1, 32) %}
+      {% set d_str = '%02d'|format(d) %}
+      <option value="{{ d_str }}" {% if dia_atual == d_str or dia_atual == d|string %}selected{% endif %}>Dia {{ d_str }}</option>
+      {% endfor %}
+    </select>
+
+    <!-- FILTRO MÊS -->
+    <select name="mes" class="ab-select" onchange="this.form.submit()" title="Filtrar por Mês">
+      <option value="Todos" {% if mes_atual == 'Todos' %}selected{% endif %}>Mês: Todos</option>
+      <option value="12" {% if mes_atual == '12' %}selected{% endif %}>12 - Dezembro</option>
+      <option value="11" {% if mes_atual == '11' %}selected{% endif %}>11 - Novembro</option>
+      <option value="10" {% if mes_atual == '10' %}selected{% endif %}>10 - Outubro</option>
+      <option value="09" {% if mes_atual == '09' %}selected{% endif %}>09 - Setembro</option>
+      <option value="08" {% if mes_atual == '08' %}selected{% endif %}>08 - Agosto</option>
+      <option value="07" {% if mes_atual == '07' %}selected{% endif %}>07 - Julho</option>
+      <option value="06" {% if mes_atual == '06' %}selected{% endif %}>06 - Junho</option>
+      <option value="05" {% if mes_atual == '05' %}selected{% endif %}>05 - Maio</option>
+      <option value="04" {% if mes_atual == '04' %}selected{% endif %}>04 - Abril</option>
+      <option value="03" {% if mes_atual == '03' %}selected{% endif %}>03 - Março</option>
+      <option value="02" {% if mes_atual == '02' %}selected{% endif %}>02 - Fevereiro</option>
+      <option value="01" {% if mes_atual == '01' %}selected{% endif %}>01 - Janeiro</option>
+    </select>
+
+    <!-- FILTRO ANO -->
+    <select name="ano" class="ab-select" onchange="this.form.submit()" title="Filtrar por Ano">
+      <option value="Todos" {% if ano_atual == 'Todos' %}selected{% endif %}>Ano: Todos</option>
+      {% for a in anos_disp %}
+      <option value="{{ a }}" {% if ano_atual == a %}selected{% endif %}>Ano {{ a }}</option>
+      {% endfor %}
+    </select>
   </div>
 
   <div class="ab-select-filters">
@@ -484,6 +513,10 @@
       <option value="Auditado / Aprovado" {% if aud_atual == 'Auditado / Aprovado' %}selected{% endif %}>Auditado / Aprovado</option>
       <option value="Divergência Apontada" {% if aud_atual == 'Divergência Apontada' %}selected{% endif %}>Divergência Apontada</option>
     </select>
+
+    <a href="/abastecimento" style="padding: 6px 10px; border-radius: 7px; font-size: 11.5px; font-weight: 700; color: #64748b; background: #f1f5f9; border: 1px solid #e2e8f0; text-decoration: none;" title="Limpar filtros">
+      <i class="fa-solid fa-rotate-left"></i> Limpar
+    </a>
   </div>
 </form>
 

@@ -217,37 +217,64 @@
     <a href="{{ url_for('abastecimento_view') }}" class="oficina-view-btn">
       <i class="fa-solid fa-gas-pump"></i> Visão Operacional & Lançamentos
     </a>
-    <a href="{{ url_for('abastecimento_dashboard_view', mes_ref=mes_ref, escopo=escopo) }}" class="oficina-view-btn active">
+    <a href="{{ url_for('abastecimento_dashboard_view', ano=ano_atual, mes=mes_atual, dia=dia_atual) }}" class="oficina-view-btn active">
       <i class="fa-solid fa-chart-line"></i> Dashboard Estratégico Diretoria
     </a>
   </div>
 </div>
 
-<!-- CONTROLES DE MÊS DE REFERÊNCIA & ESCOPO DOS RANKINGS -->
+<!-- BARRA DE FILTROS: DIA / MÊS / ANO -->
 <div class="dash-bar-controls">
-  <div class="dash-pills">
-    <span style="font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase; margin-right: 4px;">
-      <i class="fa-solid fa-sliders"></i> Escopo dos Rankings:
+  <form method="GET" action="/abastecimento/dashboard" style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+    <span style="font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase; display: inline-flex; align-items: center; gap: 5px;">
+      <i class="fa-solid fa-filter" style="color: #0284c7;"></i> Filtrar Período:
     </span>
-    <a href="/abastecimento/dashboard?mes_ref={{ mes_ref }}&escopo=dia" class="dash-pill {% if escopo == 'dia' %}active{% endif %}">Hoje (Dia)</a>
-    <a href="/abastecimento/dashboard?mes_ref={{ mes_ref }}&escopo=semana" class="dash-pill {% if escopo == 'semana' %}active{% endif %}">Semana (7d)</a>
-    <a href="/abastecimento/dashboard?mes_ref={{ mes_ref }}&escopo=mes_ref" class="dash-pill {% if escopo == 'mes_ref' %}active{% endif %}">Mês {{ kpi_mes.mes_label }}</a>
-    <a href="/abastecimento/dashboard?mes_ref={{ mes_ref }}&escopo=todos" class="dash-pill {% if escopo == 'todos' %}active{% endif %}">Todo Histórico (6 Meses)</a>
-  </div>
+
+    <!-- FILTRO DIA -->
+    <select name="dia" onchange="this.form.submit()"
+      style="padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 12px; font-weight: 700; color: #0f172a; background: #f8fafc;">
+      <option value="Todos" {% if dia_atual == 'Todos' %}selected{% endif %}>Dia: Todos os Dias</option>
+      {% for d in range(1, 32) %}
+      {% set d_str = '%02d'|format(d) %}
+      <option value="{{ d_str }}" {% if dia_atual == d_str or dia_atual == d|string %}selected{% endif %}>Dia {{ d_str }}</option>
+      {% endfor %}
+    </select>
+
+    <!-- FILTRO MÊS -->
+    <select name="mes" onchange="this.form.submit()"
+      style="padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 12px; font-weight: 700; color: #0f172a; background: #f8fafc;">
+      <option value="Todos" {% if mes_atual == 'Todos' %}selected{% endif %}>Mês: Todos os Meses</option>
+      <option value="12" {% if mes_atual == '12' %}selected{% endif %}>12 - Dezembro</option>
+      <option value="11" {% if mes_atual == '11' %}selected{% endif %}>11 - Novembro</option>
+      <option value="10" {% if mes_atual == '10' %}selected{% endif %}>10 - Outubro</option>
+      <option value="09" {% if mes_atual == '09' %}selected{% endif %}>09 - Setembro</option>
+      <option value="08" {% if mes_atual == '08' %}selected{% endif %}>08 - Agosto</option>
+      <option value="07" {% if mes_atual == '07' %}selected{% endif %}>07 - Julho</option>
+      <option value="06" {% if mes_atual == '06' %}selected{% endif %}>06 - Junho</option>
+      <option value="05" {% if mes_atual == '05' %}selected{% endif %}>05 - Maio</option>
+      <option value="04" {% if mes_atual == '04' %}selected{% endif %}>04 - Abril</option>
+      <option value="03" {% if mes_atual == '03' %}selected{% endif %}>03 - Março</option>
+      <option value="02" {% if mes_atual == '02' %}selected{% endif %}>02 - Fevereiro</option>
+      <option value="01" {% if mes_atual == '01' %}selected{% endif %}>01 - Janeiro</option>
+    </select>
+
+    <!-- FILTRO ANO -->
+    <select name="ano" onchange="this.form.submit()"
+      style="padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 12px; font-weight: 700; color: #0f172a; background: #f8fafc;">
+      <option value="Todos" {% if ano_atual == 'Todos' %}selected{% endif %}>Ano: Todos</option>
+      {% for a in anos_disp %}
+      <option value="{{ a }}" {% if ano_atual == a %}selected{% endif %}>Ano {{ a }}</option>
+      {% endfor %}
+    </select>
+
+    <a href="/abastecimento/dashboard?ano=2026&mes=Todos&dia=Todos"
+      style="padding: 6px 10px; border-radius: 7px; font-size: 11.5px; font-weight: 700; color: #64748b; background: #f1f5f9; border: 1px solid #e2e8f0; text-decoration: none;">
+      <i class="fa-solid fa-rotate-left"></i> Ver Ano Completo
+    </a>
+  </form>
 
   <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-    <form method="GET" action="/abastecimento/dashboard" style="display: inline-flex; align-items: center; gap: 6px;">
-      <input type="hidden" name="escopo" value="{{ escopo }}">
-      <label style="font-size: 11px; font-weight: 700; color: #64748b;">Mês Comparativo:</label>
-      <select name="mes_ref" onchange="this.form.submit()"
-        style="padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 12px; font-weight: 700; color: #0f172a; background: #f8fafc;">
-        {% for ym in meses_disp %}
-        <option value="{{ ym }}" {% if ym == mes_ref %}selected{% endif %}>{{ ym[5:7] }}/{{ ym[:4] }}</option>
-        {% endfor %}
-      </select>
-    </form>
-
-    <a href="/abastecimento/exportar?periodo=todos"
+    <a href="/abastecimento/exportar?ano={{ ano_atual }}&mes={{ mes_atual }}&dia={{ dia_atual }}"
       style="background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; padding: 6px 12px; border-radius: 7px; font-size: 11.5px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;">
       <i class="fa-solid fa-file-excel" style="color: #059669;"></i> Excel/CSV
     </a>
@@ -265,7 +292,7 @@
   <!-- 1. HOJE (DIA) -->
   <div class="t-card" style="border-top: 4px solid #0284c7;">
     <div class="t-top">
-      <span class="t-tag" style="background: #e0f2fe; color: #0369a1;"><i class="fa-regular fa-sun"></i> Hoje (Dia)</span>
+      <span class="t-tag" style="background: #e0f2fe; color: #0369a1;"><i class="fa-regular fa-sun"></i> {{ kpi_dia.dia_label }}</span>
       <span style="font-size: 11px; color: #64748b; font-weight: 700;">{{ kpi_dia.qtd }} abast.</span>
     </div>
     <div class="t-main-litros" style="color: #0f172a;">{{ kpi_dia.litros_diesel }} L</div>

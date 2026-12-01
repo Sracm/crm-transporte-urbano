@@ -2852,23 +2852,19 @@ def _parse_float_br(val, default=0.0):
         return default
 
 
-def _query_abastecimento_filtrado(cursor, periodo, veiculo_f, itin_f, comb_f, aud_f):
+def _query_abastecimento_filtrado(cursor, ano_f, mes_f, dia_f, veiculo_f, itin_f, comb_f, aud_f):
     where = ["1=1"]
     params = []
 
-    now = datetime.now()
-    if periodo == "dia":
-        hoje_str = now.strftime("%Y-%m-%d")
-        where.append("substr(data_hora, 1, 10) = ?")
-        params.append(hoje_str)
-    elif periodo == "semana":
-        dt_ini = (now - timedelta(days=6)).strftime("%Y-%m-%d")
-        where.append("substr(data_hora, 1, 10) >= ?")
-        params.append(dt_ini)
-    elif periodo == "mes":
-        dt_ini = (now - timedelta(days=29)).strftime("%Y-%m-%d")
-        where.append("substr(data_hora, 1, 10) >= ?")
-        params.append(dt_ini)
+    if ano_f and ano_f != "Todos":
+        where.append("substr(data_hora, 1, 4) = ?")
+        params.append(str(ano_f).zfill(4))
+    if mes_f and mes_f != "Todos":
+        where.append("substr(data_hora, 6, 2) = ?")
+        params.append(str(mes_f).zfill(2))
+    if dia_f and dia_f != "Todos":
+        where.append("substr(data_hora, 9, 2) = ?")
+        params.append(str(dia_f).zfill(2))
 
     if veiculo_f and veiculo_f != "Todos":
         where.append("prefixo = ?")
@@ -2891,7 +2887,9 @@ def _query_abastecimento_filtrado(cursor, periodo, veiculo_f, itin_f, comb_f, au
 @app.route("/abastecimento")
 def abastecimento_view():
     pode_aprovar = user_can_approve_os(session)
-    periodo = request.args.get("periodo", "mes")
+    ano_f = request.args.get("ano", "2026")
+    mes_f = request.args.get("mes", "Todos")
+    dia_f = request.args.get("dia", "Todos")
     veiculo_f = request.args.get("veiculo", "Todos")
     itin_f = request.args.get("itinerario", "Todos")
     comb_f = request.args.get("combustivel", "Todos")
@@ -2916,7 +2914,13 @@ def abastecimento_view():
     postos = [dict(r) for r in c.fetchall()]
 
     # Lançamentos filtrados
-    lancamentos = _query_abastecimento_filtrado(c, periodo, veiculo_f, itin_f, comb_f, aud_f)
+    c.execute("SELECT DISTINCT substr(data_hora, 1, 4) FROM abastecimento_lancamentos WHERE data_hora IS NOT NULL ORDER BY 1 DESC")
+    anos_disp = [r[0] for r in c.fetchall() if r[0]]
+    if "2026" not in anos_disp:
+        anos_disp.insert(0, "2026")
+    if "2025" not in anos_disp:
+        anos_disp.append("2025")
+    lancamentos = _query_abastecimento_filtrado(c, ano_f, mes_f, dia_f, veiculo_f, itin_f, comb_f, aud_f)
 
     # Saúde da Frota (Idade da Frota, Frota em Linha, Disponibilidade integrados com Oficina)
     ano_atual = datetime.now().year
@@ -3188,7 +3192,10 @@ def abastecimento_view():
         ranking_motoristas=ranking_motoristas,
         chart_temporal=chart_temporal,
         chart_itinerarios=chart_itinerarios,
-        periodo_atual=periodo,
+        ano_atual=ano_f,
+        mes_atual=mes_f,
+        dia_atual=dia_f,
+        anos_disp=anos_disp,
         veiculo_atual=veiculo_f,
         itin_atual=itin_f,
         comb_atual=comb_f,
@@ -3454,7 +3461,9 @@ def abastecimento_cadastro(tipo):
 
 @app.route("/abastecimento/exportar")
 def abastecimento_exportar():
-    periodo = request.args.get("periodo", "mes")
+    ano_f = request.args.get("ano", "Todos")
+    mes_f = request.args.get("mes", "Todos")
+    dia_f = request.args.get("dia", "Todos")
     veiculo_f = request.args.get("veiculo", "Todos")
     itin_f = request.args.get("itinerario", "Todos")
     comb_f = request.args.get("combustivel", "Todos")
@@ -3462,7 +3471,7 @@ def abastecimento_exportar():
 
     conn = get_db()
     c = conn.cursor()
-    rows = _query_abastecimento_filtrado(c, periodo, veiculo_f, itin_f, comb_f, aud_f)
+    rows = _query_abastecimento_filtrado(c, ano_f, mes_f, dia_f, veiculo_f, itin_f, comb_f, aud_f)
     conn.close()
 
     output = io.StringIO()
@@ -3499,8 +3508,13 @@ def abastecimento_exportar():
 @app.route("/abastecimento/dashboard")
 def abastecimento_dashboard_view():
     pode_aprovar = user_can_approve_os(session)
-    mes_ref = request.args.get("mes_ref", "2026-11").strip()
-    escopo = request.args.get("escopo", "mes_ref").strip()  # mes_ref | todos | semana | dia
+    ano_f = request.args.get("ano", "2026").strip()
+    mes_f = request.args.get("mes", "11").strip()
+    dia_f = request.args.get("dia", "Todos").strip()
+    # Determinar mes_ref para comparativo MoM
+    ano_num = ano_f if (ano_f and ano_f != "Todos") else "2026"
+    mes_num = str(mes_f).zfill(2) if (mes_f and mes_f != "Todos") else "11"
+    mes_ref = f"{ano_num}-{mes_num}"
 
     conn = get_db()
     c = conn.cursor()
@@ -3696,19 +3710,48 @@ def abastecimento_dashboard_view():
         "gastos": [round(by_day14[d]["gasto"], 2) for d in sorted(by_day14.keys())],
     }
 
-    # 7. BASE ANALÍTICA PARA RANKINGS (ESCOLHIDA PELO ESCOPO: MÊS REF / TODOS / SEMANA / DIA)
-    if escopo == "dia":
-        rows_analise = rows_dia
-        escopo_label = f"Hoje ({hoje_str[8:10]}/{hoje_str[5:7]}/{hoje_str[:4]})"
-    elif escopo == "semana":
-        rows_analise = rows_semana
-        escopo_label = "Últimos 7 Dias (Semana)"
-    elif escopo == "todos":
-        rows_analise = todos_rows
-        escopo_label = "Todo o Histórico Consolidado (Jul–Dez/2026)"
+    # 7. BASE ANALÍTICA PARA RANKINGS (FILTRADA POR DIA / MÊS / ANO)
+    rows_analise = todos_rows
+    if ano_f and ano_f != "Todos":
+        rows_analise = [r for r in rows_analise if r["data_hora"][:4] == str(ano_f).zfill(4)]
+    if mes_f and mes_f != "Todos":
+        rows_analise = [r for r in rows_analise if r["data_hora"][5:7] == str(mes_f).zfill(2)]
+    if dia_f and dia_f != "Todos":
+        rows_analise = [r for r in rows_analise if r["data_hora"][8:10] == str(dia_f).zfill(2)]
+
+    # Label amigável do filtro ativo
+    if dia_f != "Todos" and mes_f != "Todos" and ano_f != "Todos":
+        escopo_label = f"Dia {str(dia_f).zfill(2)}/{str(mes_f).zfill(2)}/{ano_f}"
+    elif mes_f != "Todos" and ano_f != "Todos":
+        escopo_label = f"{meses_nomes.get(str(mes_f).zfill(2), mes_f)}/{ano_f}"
+    elif ano_f != "Todos":
+        escopo_label = f"Ano {ano_f} (Todos os Meses)"
     else:
-        rows_analise = rows_mes
-        escopo_label = f"Mês {meses_nomes.get(mes_ref[5:7], mes_ref[5:7])}/{mes_ref[:4]}"
+        escopo_label = "Todo o Histórico Consolidado"
+
+    # Se um dia específico foi filtrado, atualizar o card Dia para refletir o dia filtrado!
+    if dia_f != "Todos" and mes_f != "Todos" and ano_f != "Todos":
+        dt_sel_str = f"{ano_f}-{str(mes_f).zfill(2)}-{str(dia_f).zfill(2)}"
+        try:
+            dt_sel_obj = datetime.strptime(dt_sel_str, "%Y-%m-%d")
+            dt_prev_str = (dt_sel_obj - timedelta(days=1)).strftime("%Y-%m-%d")
+            r_d_sel = [r for r in todos_rows if r["data_hora"][:10] == dt_sel_str]
+            r_d_prev = [r for r in todos_rows if r["data_hora"][:10] == dt_prev_str]
+            kpi_dia = _agg_subset(r_d_sel)
+            kpi_prev_d = _agg_subset(r_d_prev)
+            kpi_dia["var_litros_pct"] = _var_pct(kpi_dia["litros_diesel"], kpi_prev_d["litros_diesel"])
+            kpi_dia["var_gasto_pct"] = _var_pct(kpi_dia["gasto_total"], kpi_prev_d["gasto_total"])
+            kpi_dia["dia_label"] = f"Dia {str(dia_f).zfill(2)}/{str(mes_f).zfill(2)}"
+        except Exception:
+            kpi_dia["dia_label"] = "Hoje (Dia)"
+    else:
+        kpi_dia["dia_label"] = "Hoje (Dia)"
+
+    anos_disp = sorted(list({r["data_hora"][:4] for r in todos_rows if r.get("data_hora")}), reverse=True)
+    if "2026" not in anos_disp:
+        anos_disp.insert(0, "2026")
+    if "2025" not in anos_disp:
+        anos_disp.append("2025")
 
     diesel_analise = [r for r in rows_analise if r["tipo_combustivel"] != "Arla 32"]
     total_litros_analise = sum(float(r["litros"] or 0.0) for r in diesel_analise) or 1.0
@@ -3933,8 +3976,11 @@ def abastecimento_dashboard_view():
     return render_template(
         "abastecimento_dashboard.html",
         meses_disp=meses_disp,
+        anos_disp=anos_disp,
+        ano_atual=ano_f,
+        mes_atual=mes_f,
+        dia_atual=dia_f,
         mes_ref=mes_ref,
-        escopo=escopo,
         escopo_label=escopo_label,
         kpi_dia=kpi_dia,
         kpi_semana=kpi_semana,
