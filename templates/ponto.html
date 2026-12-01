@@ -234,6 +234,20 @@
 {% endblock %}
 
 {% block content %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    {% for cat, msg in messages %}
+    <div style="padding: 11px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 10px;
+      {% if cat == 'danger' %}background: #fef2f2; color: #b91c1c; border: 1px solid #fca5a5;
+      {% elif cat == 'warning' %}background: #fffbeb; color: #b45309; border: 1px solid #fcd34d;
+      {% else %}background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;{% endif %}">
+      <i class="fa-solid {% if cat == 'danger' %}fa-circle-xmark{% elif cat == 'warning' %}fa-triangle-exclamation{% else %}fa-circle-check{% endif %}"></i>
+      <span>{{ msg }}</span>
+    </div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
 <!-- HEADING DA PÁGINA -->
 <div class="page-heading">
   <div>
@@ -702,8 +716,14 @@
               <span class="status-badge" style="background: #f5f3ff; color: #7c3aed; font-weight: 800; border: 1px solid #ddd6fe;">
                 +{{ r.horas_extras|dec1 }}h
               </span>
+              {% if r.custo_hora_extra and r.custo_hora_extra > 0 %}
+              <div style="font-size: 10px; color: #6d28d9; font-weight: 700; margin-top: 2px;">R$ {{ r.custo_hora_extra|moeda }}</div>
+              {% endif %}
             {% else %}
               <span style="color: #94a3b8; font-size: 12px; font-weight: 500;">--</span>
+            {% endif %}
+            {% if r.desconto_falta and r.desconto_falta > 0 %}
+              <div style="font-size: 10px; color: #dc2626; font-weight: 700; margin-top: 2px;">-R$ {{ r.desconto_falta|moeda }}</div>
             {% endif %}
           </td>
 
@@ -730,26 +750,35 @@
                 <i class="fa-solid fa-circle-exclamation"></i> {{ r.status_registro or 'Incompleto' }}
               </span>
             {% endif %}
+            {% if r.ajustado_por_rh %}
+              <div style="font-size: 9.5px; color: #0284c7; font-weight: 700; margin-top: 3px;" title="Ajustado em {{ r.data_ajuste_rh or '' }}">
+                <i class="fa-solid fa-database"></i> Ajustado RH ({{ r.ajustado_por_rh }})
+              </div>
+            {% endif %}
           </td>
 
           <!-- BOTÃO AJUSTE RH -->
           <td style="text-align: center;">
-            <button type="button" class="btn-ajuste-rh" onclick="abrirModalAjusteRH({
-              id: '{{ r.id }}',
-              nome: '{{ r.nome }}',
-              matricula: '{{ r.matricula }}',
-              departamento: '{{ r.departamento }}',
-              cargo: '{{ r.cargo }}',
-              entrada_1: '{{ r.entrada_1 or "" }}',
-              saida_1: '{{ r.saida_1 or "" }}',
-              entrada_2: '{{ r.entrada_2 or "" }}',
-              saida_2: '{{ r.saida_2 or "" }}',
-              total_horas: '{{ r.total_horas_trabalhadas|default(8.0) }}',
-              horas_extras: '{{ r.horas_extras|default(0.0) }}',
-              horas_falta: '{{ r.horas_falta|default(0.0) }}',
-              status_registro: '{{ r.status_registro or "Normal" }}',
-              observacao_rh: '{{ r.observacao_rh or "" }}'
-            })">
+            <button type="button" class="btn-ajuste-rh"
+              data-id="{{ r.id }}"
+              data-nome="{{ r.nome }}"
+              data-matricula="{{ r.matricula }}"
+              data-departamento="{{ r.departamento }}"
+              data-cargo="{{ r.cargo }}"
+              data-data="{{ r.data_ponto }}"
+              data-e1="{{ r.entrada_1 or '' }}"
+              data-s1="{{ r.saida_1 or '' }}"
+              data-e2="{{ r.entrada_2 or '' }}"
+              data-s2="{{ r.saida_2 or '' }}"
+              data-total="{{ r.total_horas_trabalhadas|default(8.0) }}"
+              data-he="{{ r.horas_extras|default(0.0) }}"
+              data-falta="{{ r.horas_falta|default(0.0) }}"
+              data-custo-he="{{ r.custo_hora_extra|default(0.0) }}"
+              data-desc-falta="{{ r.desconto_falta|default(0.0) }}"
+              data-banco="{{ r.banco_horas_saldo|default(0.0) }}"
+              data-status="{{ r.status_registro or 'Normal' }}"
+              data-obs="{{ r.observacao_rh or '' }}"
+              onclick="abrirModalAjusteRHBtn(this)">
               <i class="fa-solid fa-pen-to-square"></i> Ajustar RH
             </button>
           </td>
@@ -760,9 +789,67 @@
   </div>
 </div>
 
+{% if ultimos_ajustes_rh and ultimos_ajustes_rh|length > 0 %}
+<!-- HISTÓRICO DE AJUSTES DE PONTO GRAVADOS NO BANCO PELO RH -->
+<div class="panel" style="margin-top: 18px;">
+  <div class="panel-heading" style="display: flex; justify-content: space-between; align-items: center;">
+    <div>
+      <h2 style="display: flex; align-items: center; gap: 8px; font-size: 15px;">
+        <i class="fa-solid fa-database" style="color: #0284c7;"></i>
+        Histórico de Ajustes de Ponto Gravados no Banco (Auditoria RH & Financeiro)
+      </h2>
+      <p style="font-size: 12px; color: #64748b; margin: 2px 0 0;">Todos os valores abaixo estão persistidos no banco de dados e sincronizados com o Financeiro Integrado.</p>
+    </div>
+  </div>
+  <div class="table-scroll">
+    <table class="table-ponto-alta-legibilidade">
+      <thead>
+        <tr>
+          <th>Data/Hora Ajuste</th>
+          <th>Colaborador / Data Ponto</th>
+          <th>Batidas (Antes &rarr; Depois)</th>
+          <th style="text-align: center;">Horas / Extras / Falta</th>
+          <th style="text-align: center;">Valores (R$) & Banco</th>
+          <th>Responsável RH / Justificativa</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for aj in ultimos_ajustes_rh %}
+        <tr>
+          <td style="font-size: 11.5px; white-space: nowrap;"><strong>{{ aj.data_ajuste }}</strong></td>
+          <td>
+            <strong>{{ aj.colaborador_nome }}</strong>
+            <div style="font-size: 11px; color: #64748b;">{{ aj.matricula }} · Ponto: <strong>{{ aj.data_ponto }}</strong></div>
+          </td>
+          <td style="font-size: 11px; font-family: monospace;">
+            <div style="color: #94a3b8; text-decoration: line-through;">{{ aj.batidas_antes }}</div>
+            <div style="color: #047857; font-weight: 700;">{{ aj.batidas_depois }}</div>
+          </td>
+          <td style="text-align: center; font-size: 11.5px;">
+            <strong>{{ aj.total_horas_depois|dec1 }}h</strong>
+            {% if aj.horas_extras_depois > 0 %}<span style="color: #7c3aed; font-weight: 700;"> (+{{ aj.horas_extras_depois|dec1 }}h)</span>{% endif %}
+            {% if aj.horas_falta_depois > 0 %}<span style="color: #dc2626; font-weight: 700;"> (-{{ aj.horas_falta_depois|dec1 }}h)</span>{% endif %}
+          </td>
+          <td style="text-align: center; font-size: 11.5px;">
+            <div style="color: #6d28d9; font-weight: 700;">HE: R$ {{ aj.custo_hora_extra|moeda }}</div>
+            <div style="color: #dc2626; font-weight: 700;">Desc: R$ {{ aj.desconto_falta|moeda }}</div>
+            <div style="color: #0284c7; font-size: 10.5px;">Banco: {{ '%+.1f'|format(aj.banco_horas_saldo or 0) }}h</div>
+          </td>
+          <td style="font-size: 11.5px;">
+            <strong>{{ aj.responsavel_rh }}</strong>
+            <div style="color: #475569;">{{ aj.observacao_rh or 'Sem observação' }}</div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
 <!-- MODAL PROFISSIONAL DE AJUSTE DE PONTO PELO RH -->
 <div class="modal-backdrop" id="modalAjusteRH">
-  <div class="modal-box" style="max-width: 580px;">
+  <div class="modal-box" style="max-width: 640px;">
     <div class="modal-header">
       <h3 style="display: flex; align-items: center; gap: 8px;">
         <i class="fa-solid fa-user-pen" style="color: var(--primary);"></i>
@@ -776,56 +863,80 @@
 
       <div class="modal-body" style="padding: 20px;">
         <!-- INFO DO COLABORADOR -->
-        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px; margin-bottom: 18px;">
-          <div style="font-size: 14px; font-weight: 800; color: #0f172a;" id="modalColabNome">--</div>
-          <div style="font-size: 12px; color: #64748b; margin-top: 2px;">
-            Matrícula: <strong id="modalColabMatricula" style="font-family: monospace; color: #334155;">--</strong> &bull;
-            Setor: <strong id="modalColabDepto" style="color: #334155;">--</strong> &bull;
-            Cargo: <span id="modalColabCargo">--</span>
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+          <div>
+            <div style="font-size: 14px; font-weight: 800; color: #0f172a;" id="modalColabNome">--</div>
+            <div style="font-size: 12px; color: #64748b; margin-top: 2px;">
+              Matrícula: <strong id="modalColabMatricula" style="font-family: monospace; color: #334155;">--</strong> &bull;
+              Setor: <strong id="modalColabDepto" style="color: #334155;">--</strong> &bull;
+              Cargo: <span id="modalColabCargo">--</span>
+            </div>
           </div>
+          <span id="modalDataPontoBadge" style="background: #e0f2fe; color: #0369a1; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px;">--</span>
         </div>
 
         <!-- 4 MARCAÇÕES DE HORÁRIO -->
         <p style="font-size: 11.5px; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">
-          <i class="fa-solid fa-clock"></i> Marcações de Batida (Horários no Formato HH:MM)
+          <i class="fa-solid fa-clock"></i> Marcações de Batida (HH:MM — recalcula horas e R$ automaticamente)
         </p>
         <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px;">
           <div>
             <label class="form-label" style="font-size: 11px;">Entrada 1</label>
-            <input type="text" name="entrada_1" id="modalEntrada1" class="form-input" style="text-align: center; font-weight: 700;" placeholder="08:00">
+            <input type="text" name="entrada_1" id="modalEntrada1" class="form-input" style="text-align: center; font-weight: 700;" placeholder="08:00" oninput="recalcularHorasDoPonto()">
           </div>
           <div>
             <label class="form-label" style="font-size: 11px;">Saída 1 (Alm.)</label>
-            <input type="text" name="saida_1" id="modalSaida1" class="form-input" style="text-align: center; font-weight: 700;" placeholder="12:00">
+            <input type="text" name="saida_1" id="modalSaida1" class="form-input" style="text-align: center; font-weight: 700;" placeholder="12:00" oninput="recalcularHorasDoPonto()">
           </div>
           <div>
             <label class="form-label" style="font-size: 11px;">Entrada 2 (Ret.)</label>
-            <input type="text" name="entrada_2" id="modalEntrada2" class="form-input" style="text-align: center; font-weight: 700;" placeholder="13:00">
+            <input type="text" name="entrada_2" id="modalEntrada2" class="form-input" style="text-align: center; font-weight: 700;" placeholder="13:00" oninput="recalcularHorasDoPonto()">
           </div>
           <div>
             <label class="form-label" style="font-size: 11px;">Saída 2</label>
-            <input type="text" name="saida_2" id="modalSaida2" class="form-input" style="text-align: center; font-weight: 700;" placeholder="17:00">
+            <input type="text" name="saida_2" id="modalSaida2" class="form-input" style="text-align: center; font-weight: 700;" placeholder="17:00" oninput="recalcularHorasDoPonto()">
           </div>
         </div>
 
-        <!-- CÁLCULO DE HORAS E STATUS -->
-        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 16px;">
+        <!-- CÁLCULO DE HORAS -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 14px;">
           <div>
-            <label class="form-label" style="font-size: 11px;">Total de Horas</label>
-            <input type="number" step="0.1" name="total_horas" id="modalTotalHoras" class="form-input" style="font-weight: 700;">
+            <label class="form-label" style="font-size: 11px;">Total de Horas (h)</label>
+            <input type="number" step="0.1" name="total_horas" id="modalTotalHoras" class="form-input" style="font-weight: 700;" oninput="recalcularValoresFinanceirosPonto()">
           </div>
           <div>
             <label class="form-label" style="font-size: 11px;">Horas Extras (h)</label>
-            <input type="number" step="0.5" name="horas_extras" id="modalHorasExtras" class="form-input" style="font-weight: 700; color: #7c3aed;">
+            <input type="number" step="0.1" name="horas_extras" id="modalHorasExtras" class="form-input" style="font-weight: 700; color: #7c3aed;" oninput="recalcularValoresFinanceirosPonto()">
           </div>
           <div>
-            <label class="form-label" style="font-size: 11px;">Horas Falta / Atraso</label>
-            <input type="number" step="0.5" name="horas_falta" id="modalHorasFalta" class="form-input" style="font-weight: 700; color: #dc2626;">
+            <label class="form-label" style="font-size: 11px;">Horas Falta / Atraso (h)</label>
+            <input type="number" step="0.1" name="horas_falta" id="modalHorasFalta" class="form-input" style="font-weight: 700; color: #dc2626;" oninput="recalcularValoresFinanceirosPonto()">
+          </div>
+        </div>
+
+        <!-- VALORES FINANCEIROS & BANCO DE HORAS (GRAVADOS NO BANCO + FINANCEIRO INTEGRADO) -->
+        <div style="background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px;">
+          <div style="font-size: 10.5px; font-weight: 800; color: #0369a1; text-transform: uppercase; margin-bottom: 8px;">
+            <i class="fa-solid fa-wallet"></i> Valores Gravados no Banco & Financeiro Integrado
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+            <div>
+              <label class="form-label" style="font-size: 10.5px; color: #6d28d9;">Custo Hora Extra (R$)</label>
+              <input type="number" step="0.01" name="custo_hora_extra" id="modalCustoHE" class="form-input" style="font-weight: 800; color: #6d28d9; background: #fff;">
+            </div>
+            <div>
+              <label class="form-label" style="font-size: 10.5px; color: #b91c1c;">Desconto Falta (R$)</label>
+              <input type="number" step="0.01" name="desconto_falta" id="modalDescontoFalta" class="form-input" style="font-weight: 800; color: #b91c1c; background: #fff;">
+            </div>
+            <div>
+              <label class="form-label" style="font-size: 10.5px; color: #0284c7;">Saldo Banco Horas (h)</label>
+              <input type="number" step="0.1" name="banco_horas_saldo" id="modalBancoHoras" class="form-input" style="font-weight: 800; color: #0284c7; background: #fff;">
+            </div>
           </div>
         </div>
 
         <!-- STATUS DO REGISTRO -->
-        <div class="form-group" style="margin-bottom: 16px;">
+        <div class="form-group" style="margin-bottom: 14px;">
           <label class="form-label" style="font-size: 11px;">Status / Parecer do Ponto</label>
           <select name="status_registro" id="modalStatusRegistro" class="form-select">
             <option value="Normal">Normal (Jornada Regular Cumprida)</option>
@@ -846,7 +957,7 @@
       <div class="modal-footer" style="background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 14px 20px; display: flex; justify-content: flex-end; gap: 10px;">
         <button type="button" class="btn-limpar-filtros" onclick="fecharModalAjusteRH()">Cancelar</button>
         <button type="submit" class="btn-primary" style="padding: 8px 18px;">
-          <i class="fa-solid fa-check"></i> Salvar Ajuste do RH
+          <i class="fa-solid fa-database"></i> Salvar Ajuste & Gravar no Banco
         </button>
       </div>
     </form>
@@ -854,24 +965,79 @@
 </div>
 
 <script>
-  // Abre o modal preenchendo todos os dados do colaborador selecionado
-  function abrirModalAjusteRH(dados) {
-    document.getElementById('modalPontoId').value = dados.id;
-    document.getElementById('modalColabNome').textContent = dados.nome;
-    document.getElementById('modalColabMatricula').textContent = dados.matricula;
-    document.getElementById('modalColabDepto').textContent = dados.departamento;
-    document.getElementById('modalColabCargo').textContent = dados.cargo;
+  function parseHHMM(str) {
+    if (!str) return null;
+    const m = str.trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (!m) return null;
+    const h = parseInt(m[1], 10), min = parseInt(m[2], 10);
+    if (h < 0 || h > 23 || min < 0 || min > 59) return null;
+    return h * 60 + min;
+  }
 
-    document.getElementById('modalEntrada1').value = (dados.entrada_1 === '--:--' ? '' : dados.entrada_1);
-    document.getElementById('modalSaida1').value = (dados.saida_1 === '--:--' ? '' : dados.saida_1);
-    document.getElementById('modalEntrada2').value = (dados.entrada_2 === '--:--' ? '' : dados.entrada_2);
-    document.getElementById('modalSaida2').value = (dados.saida_2 === '--:--' ? '' : dados.saida_2);
+  function recalcularHorasDoPonto() {
+    const e1 = parseHHMM(document.getElementById('modalEntrada1').value);
+    const s1 = parseHHMM(document.getElementById('modalSaida1').value);
+    const e2 = parseHHMM(document.getElementById('modalEntrada2').value);
+    const s2 = parseHHMM(document.getElementById('modalSaida2').value);
 
-    document.getElementById('modalTotalHoras').value = parseFloat(dados.total_horas || 8.0);
-    document.getElementById('modalHorasExtras').value = parseFloat(dados.horas_extras || 0.0);
-    document.getElementById('modalHorasFalta').value = parseFloat(dados.horas_falta || 0.0);
-    document.getElementById('modalStatusRegistro').value = dados.status_registro || 'Normal';
-    document.getElementById('modalObservacaoRH').value = dados.observacao_rh || '';
+    let mins = 0;
+    if (e1 !== null && s1 !== null && s1 > e1) mins += (s1 - e1);
+    if (e2 !== null && s2 !== null && s2 > e2) mins += (s2 - e2);
+
+    if (mins > 0) {
+      const totalH = Math.round((mins / 60.0) * 10) / 10;
+      const he = totalH > 8.0 ? Math.round((totalH - 8.0) * 10) / 10 : 0.0;
+      const falta = totalH < 8.0 ? Math.round((8.0 - totalH) * 10) / 10 : 0.0;
+      document.getElementById('modalTotalHoras').value = totalH.toFixed(1);
+      document.getElementById('modalHorasExtras').value = he.toFixed(1);
+      document.getElementById('modalHorasFalta').value = falta.toFixed(1);
+      if (he > 0) {
+        document.getElementById('modalStatusRegistro').value = 'Hora Extra';
+      } else if (falta > 0) {
+        document.getElementById('modalStatusRegistro').value = 'Atraso/Falta';
+      } else {
+        document.getElementById('modalStatusRegistro').value = 'Normal';
+      }
+      recalcularValoresFinanceirosPonto();
+    }
+  }
+
+  function recalcularValoresFinanceirosPonto() {
+    const he = parseFloat(document.getElementById('modalHorasExtras').value || '0') || 0;
+    const falta = parseFloat(document.getElementById('modalHorasFalta').value || '0') || 0;
+    document.getElementById('modalCustoHE').value = (he * 38.50).toFixed(2);
+    document.getElementById('modalDescontoFalta').value = (falta * 25.00).toFixed(2);
+    document.getElementById('modalBancoHoras').value = (he - falta).toFixed(1);
+  }
+
+  function abrirModalAjusteRHBtn(btn) {
+    const d = btn.dataset;
+    document.getElementById('modalPontoId').value = d.id;
+    document.getElementById('modalColabNome').textContent = d.nome;
+    document.getElementById('modalColabMatricula').textContent = d.matricula;
+    document.getElementById('modalColabDepto').textContent = d.departamento;
+    document.getElementById('modalColabCargo').textContent = d.cargo;
+    document.getElementById('modalDataPontoBadge').textContent = 'Ponto: ' + (d.data || '--');
+
+    document.getElementById('modalEntrada1').value = (d.e1 === '--:--' ? '' : d.e1);
+    document.getElementById('modalSaida1').value = (d.s1 === '--:--' ? '' : d.s1);
+    document.getElementById('modalEntrada2').value = (d.e2 === '--:--' ? '' : d.e2);
+    document.getElementById('modalSaida2').value = (d.s2 === '--:--' ? '' : d.s2);
+
+    const heVal = parseFloat(d.he || '0') || 0;
+    const faltaVal = parseFloat(d.falta || '0') || 0;
+    const custoHeVal = parseFloat(d.custoHe || '0') || (heVal * 38.50);
+    const descVal = parseFloat(d.descFalta || '0') || (faltaVal * 25.00);
+    const bancoVal = parseFloat(d.banco || '0') || (heVal - faltaVal);
+
+    document.getElementById('modalTotalHoras').value = parseFloat(d.total || '8.0').toFixed(1);
+    document.getElementById('modalHorasExtras').value = heVal.toFixed(1);
+    document.getElementById('modalHorasFalta').value = faltaVal.toFixed(1);
+    document.getElementById('modalCustoHE').value = custoHeVal.toFixed(2);
+    document.getElementById('modalDescontoFalta').value = descVal.toFixed(2);
+    document.getElementById('modalBancoHoras').value = bancoVal.toFixed(1);
+    document.getElementById('modalStatusRegistro').value = d.status || 'Normal';
+    document.getElementById('modalObservacaoRH').value = d.obs || '';
 
     document.getElementById('modalAjusteRH').classList.add('is-open');
   }

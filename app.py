@@ -1601,6 +1601,13 @@ def ponto_view():
     cursor.execute("SELECT DISTINCT departamento FROM usuarios ORDER BY departamento ASC")
     departamentos = [row[0] for row in cursor.fetchall() if row[0]]
     
+    # Histórico recente de ajustes salvos no banco pelo RH
+    try:
+        cursor.execute("SELECT * FROM ponto_ajustes_historico ORDER BY id DESC LIMIT 12")
+        ultimos_ajustes_rh = [dict(r) for r in cursor.fetchall()]
+    except Exception:
+        ultimos_ajustes_rh = []
+    
     conn.close()
     
     return render_template(
@@ -1623,7 +1630,8 @@ def ponto_view():
         ranking_dias_semana=ranking_dias_semana,
         historico_meses_ano=historico_meses_ano,
         tot_irr_sem=tot_irr_sem,
-        tot_ano=tot_ano
+        tot_ano=tot_ano,
+        ultimos_ajustes_rh=ultimos_ajustes_rh
     )
 
 @app.route("/manutencao")
@@ -2280,42 +2288,120 @@ def api_ajustar_ponto():
     s1 = (data.get("saida_1") or "").strip() or "--:--"
     e2 = (data.get("entrada_2") or "").strip() or "--:--"
     s2 = (data.get("saida_2") or "").strip() or "--:--"
-    status_reg = data.get("status_registro", "Normal")
-    
-    try:
-        total_horas = float(data.get("total_horas", 8.0) or 8.0)
-    except:
-        total_horas = 8.0
-        
-    try:
-        he = float(data.get("horas_extras", 0.0) or 0.0)
-    except:
-        he = 0.0
-        
-    try:
-        faltas = float(data.get("horas_falta", 0.0) or 0.0)
-    except:
-        faltas = 0.0
-        
-    obs = data.get("observacao_rh", "")
-    custo_he = round(he * 38.50, 2)
-    desconto_falta = round(faltas * 25.00, 2)
-    
+    status_reg = (data.get("status_registro") or "Normal").strip()
+
+    total_horas = _parse_float_br(data.get("total_horas"), 8.0)
+    he = _parse_float_br(data.get("horas_extras"), 0.0)
+    faltas = _parse_float_br(data.get("horas_falta"), 0.0)
+    banco_horas = _parse_float_br(data.get("banco_horas_saldo"), round(he - faltas, 2))
+
+    # Valores financeiros: aceita valor informado/ajustado pelo RH ou calcula automaticamente
+    custo_he_raw = (data.get("custo_hora_extra") or "").strip()
+    desc_falta_raw = (data.get("desconto_falta") or "").strip()
+    custo_he = round(_parse_float_br(custo_he_raw, he * 38.50), 2) if custo_he_raw != "" else round(he * 38.50, 2)
+    desconto_falta = round(_parse_float_br(desc_falta_raw, faltas * 25.00), 2) if desc_falta_raw != "" else round(faltas * 25.00, 2)
+
+    obs = (data.get("observacao_rh") or "").strip()
+    responsavel_rh = session.get("user_name") or session.get("nome") or "Recursos Humanos (RH)"
+    agora_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+    hoje_str = datetime.now().strftime("%Y-%m-%d")
+    venc_str = (datetime.now() + timedelta(days=7)).strftime("%Y-%m-%d")
+
     conn = get_db()
     cursor = conn.cursor()
+
+    # Buscar registro original para auditoria completa
+    cursor.execute("SELECT * FROM ponto_eletronico WHERE id = ?", (ponto_id,))
+    orig = cursor.fetchone()
+    if not orig:
+        conn.close()
+        flash("Registro de ponto não encontrado no banco de dados.", "danger")
+        return redirect(request.referrer or url_for("ponto_view"))
+    orig = dict(orig)
+
+    batidas_antes = f"{orig.get('entrada_1') or '--:--'} | {orig.get('saida_1') or '--:--'} | {orig.get('entrada_2') or '--:--'} | {orig.get('saida_2') or '--:--'}"
+    batidas_depois = f"{e1} | {s1} | {e2} | {s2}"
+
+    # 1. Atualizar tabela principal ponto_eletronico com todos os valores
     cursor.execute("""
     UPDATE ponto_eletronico
     SET entrada_1 = ?, saida_1 = ?, entrada_2 = ?, saida_2 = ?,
         total_horas_trabalhadas = ?, horas_extras = ?, horas_falta = ?,
         status_registro = ?, custo_hora_extra = ?, desconto_falta = ?,
-        observacao_rh = ?
+        banco_horas_saldo = ?, observacao_rh = ?,
+        ajustado_por_rh = ?, data_ajuste_rh = ?, visivel_financeiro = 1
     WHERE id = ?
-    """, (e1, s1, e2, s2, total_horas, he, faltas, status_reg, custo_he, desconto_falta, obs, ponto_id))
-    
+    """, (
+        e1, s1, e2, s2,
+        round(total_horas, 2), round(he, 2), round(faltas, 2),
+        status_reg, custo_he, desconto_falta,
+        round(banco_horas, 2), obs,
+        responsavel_rh, agora_str, ponto_id
+    ))
+
+    # 2. Gravar histórico auditável do ajuste RH no banco
+    cursor.execute("""
+    INSERT INTO ponto_ajustes_historico (
+        ponto_id, matricula, colaborador_nome, departamento, data_ponto,
+        batidas_antes, batidas_depois, total_horas_antes, total_horas_depois,
+        horas_extras_depois, horas_falta_depois, custo_hora_extra, desconto_falta,
+        banco_horas_saldo, status_depois, observacao_rh, responsavel_rh, data_ajuste
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        ponto_id, orig.get("matricula"), orig.get("nome"), orig.get("departamento"), orig.get("data_ponto"),
+        batidas_antes, batidas_depois, float(orig.get("total_horas_trabalhadas") or 0.0), round(total_horas, 2),
+        round(he, 2), round(faltas, 2), custo_he, desconto_falta,
+        round(banco_horas, 2), status_reg, obs, responsavel_rh, agora_str
+    ))
+
+    # 3. Sincronizar automaticamente com o Financeiro Integrado (financeiro_integracao)
+    ref_he = f"PONTO-HE-{ponto_id}"
+    cursor.execute("SELECT id FROM financeiro_integracao WHERE referencia_documento = ?", (ref_he,))
+    fin_he = cursor.fetchone()
+    if custo_he > 0:
+        desc_he = f"Ajuste Ponto RH ({he:.1f}h Extra) — {orig.get('nome')} ({orig.get('data_ponto')})"
+        if fin_he:
+            cursor.execute("""
+                UPDATE financeiro_integracao
+                SET descricao = ?, valor = ?, data_lancamento = ?, responsavel_aprovacao = ?
+                WHERE id = ?
+            """, (desc_he, custo_he, hoje_str, responsavel_rh, fin_he[0]))
+        else:
+            cursor.execute("""
+                INSERT INTO financeiro_integracao (origem_area, tipo, descricao, referencia_documento, valor, data_lancamento, data_vencimento, status, responsavel_aprovacao)
+                VALUES ('RH_Folha', 'Pagar', ?, ?, ?, ?, ?, 'Pendente', ?)
+            """, (desc_he, ref_he, custo_he, hoje_str, venc_str, responsavel_rh))
+    elif fin_he:
+        cursor.execute("DELETE FROM financeiro_integracao WHERE id = ?", (fin_he[0],))
+
+    ref_desc = f"PONTO-DESC-{ponto_id}"
+    cursor.execute("SELECT id FROM financeiro_integracao WHERE referencia_documento = ?", (ref_desc,))
+    fin_desc = cursor.fetchone()
+    if desconto_falta > 0:
+        desc_f = f"Desconto Falta/Atraso RH ({faltas:.1f}h) — {orig.get('nome')} ({orig.get('data_ponto')})"
+        if fin_desc:
+            cursor.execute("""
+                UPDATE financeiro_integracao
+                SET descricao = ?, valor = ?, data_lancamento = ?, responsavel_aprovacao = ?
+                WHERE id = ?
+            """, (desc_f, desconto_falta, hoje_str, responsavel_rh, fin_desc[0]))
+        else:
+            cursor.execute("""
+                INSERT INTO financeiro_integracao (origem_area, tipo, descricao, referencia_documento, valor, data_lancamento, data_vencimento, status, responsavel_aprovacao)
+                VALUES ('RH_Folha_Desconto', 'Receber', ?, ?, ?, ?, ?, 'Pendente', ?)
+            """, (desc_f, ref_desc, desconto_falta, hoje_str, venc_str, responsavel_rh))
+    elif fin_desc:
+        cursor.execute("DELETE FROM financeiro_integracao WHERE id = ?", (fin_desc[0],))
+
     conn.commit()
     conn.close()
-    
-    # Redireciona de volta para a mesma URL com os filtros ativos
+
+    flash(
+        f"Ajuste RH salvo no banco para {orig.get('nome')} ({orig.get('data_ponto')}): "
+        f"{total_horas:.1f}h trab. | +{he:.1f}h extra (R$ {custo_he:.2f}) | -{faltas:.1f}h falta (R$ {desconto_falta:.2f}) | "
+        f"Banco Horas: {banco_horas:+.1f}h. Integrado ao Financeiro e Auditoria!",
+        "success"
+    )
     redirect_url = request.referrer or url_for("ponto_view")
     return redirect(redirect_url)
 

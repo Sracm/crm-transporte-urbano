@@ -100,9 +100,10 @@
         </a>
         {% endif %}
 
-        {% if current_user.is_admin or 'telemetria' in current_user.allowed_routes or 'cco' in current_user.allowed_routes %}
-        <a href="{{ url_for('telemetria_view') }}" class="nav-item {% if '/telemetria' in request.path %}active{% endif %}"
-          onclick="closeSidebarOnMobile()">
+        {% if current_user.is_admin or 'telemetria' in current_user.allowed_routes or 'cco' in
+        current_user.allowed_routes %}
+        <a href="{{ url_for('telemetria_view') }}"
+          class="nav-item {% if '/telemetria' in request.path %}active{% endif %}" onclick="closeSidebarOnMobile()">
           <i class="fa-solid fa-gauge-high"></i>
           <span>Telemetria Avançada</span>
           <span class="nav-count" style="background: #0ea5e9; color: #fff;">CAN</span>
@@ -129,8 +130,8 @@
         {% endif %}
 
         {% if current_user.is_admin or 'abastecimento' in current_user.allowed_routes %}
-        <a href="{{ url_for('abastecimento_view') }}" class="nav-item {% if '/abastecimento' in request.path %}active{% endif %}"
-          onclick="closeSidebarOnMobile()">
+        <a href="{{ url_for('abastecimento_view') }}"
+          class="nav-item {% if '/abastecimento' in request.path %}active{% endif %}" onclick="closeSidebarOnMobile()">
           <i class="fa-solid fa-gas-pump"></i>
           <span>Abastecimento da Frota</span>
           {% if abastecimento_alertas_count and abastecimento_alertas_count > 0 %}
@@ -151,9 +152,9 @@
         {% endif %}
 
         {% if current_user.is_admin or 'sinistros' in current_user.allowed_routes %}
-        <a href="{{ url_for('sinistros_view') }}" class="nav-item {% if '/sinistros' in request.path %}active{% endif %}"
-          title="Sinistros & Ocorrência Operacional"
-          onclick="closeSidebarOnMobile()">
+        <a href="{{ url_for('sinistros_view') }}"
+          class="nav-item {% if '/sinistros' in request.path %}active{% endif %}"
+          title="Sinistros & Ocorrência Operacional" onclick="closeSidebarOnMobile()">
           <i class="fa-solid fa-car-burst"></i>
           <span>Sinistros & Ocorr.</span>
           {% if sinistros_pendentes_count and sinistros_pendentes_count > 0 %}
@@ -349,7 +350,8 @@
       <span>Frota CCO</span>
     </a>
     {% endif %}
-    {% if current_user.is_admin or 'telemetria' in current_user.allowed_routes or 'cco' in current_user.allowed_routes %}
+    {% if current_user.is_admin or 'telemetria' in current_user.allowed_routes or 'cco' in current_user.allowed_routes
+    %}
     <a href="{{ url_for('telemetria_view') }}" class="nav-btn {% if '/telemetria' in request.path %}active{% endif %}">
       <i class="fa-solid fa-gauge-high"></i>
       <span>Telemetria</span>
@@ -421,14 +423,19 @@
             </div>
           </div>
           <!-- DATAS E HORÁRIOS PREVISTOS (FLUXO MECÂNICO x OPERAÇÃO) -->
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background: #f0fdf4; padding: 10px; border-radius: 6px; border: 1px solid #bbf7d0; margin-bottom: 12px;">
+          <div
+            style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background: #f0fdf4; padding: 10px; border-radius: 6px; border: 1px solid #bbf7d0; margin-bottom: 12px;">
             <div class="form-group" style="margin-bottom: 0;">
-              <label class="form-label" style="color: #166534;"><i class="fa-regular fa-calendar-plus"></i> Previsão Início na Vala</label>
-              <input type="datetime-local" name="data_inicio_prevista" id="modalDataInicioPrev" class="form-input" required style="border-color: #86efac; background: #fff;">
+              <label class="form-label" style="color: #166534;"><i class="fa-regular fa-calendar-plus"></i> Previsão
+                Início na Vala</label>
+              <input type="datetime-local" name="data_inicio_prevista" id="modalDataInicioPrev" class="form-input"
+                required style="border-color: #86efac; background: #fff;">
             </div>
             <div class="form-group" style="margin-bottom: 0;">
-              <label class="form-label" style="color: #166534;"><i class="fa-regular fa-clock"></i> Previsão Conclusão da OS</label>
-              <input type="datetime-local" name="data_fim_prevista" id="modalDataFimPrev" class="form-input" required style="border-color: #86efac; background: #fff;">
+              <label class="form-label" style="color: #166534;"><i class="fa-regular fa-clock"></i> Previsão Conclusão
+                da OS</label>
+              <input type="datetime-local" name="data_fim_prevista" id="modalDataFimPrev" class="form-input" required
+                style="border-color: #86efac; background: #fff;">
             </div>
           </div>
           <div class="form-group">
@@ -453,124 +460,124 @@
   </div>
 
   <script>
-  function toggleDesktopSidebar() {
-    if (window.innerWidth <= 900) {
-      toggleSidebar();
-      return;
-    }
-    const shell = document.querySelector('.app-shell');
-    if (!shell) return;
-    shell.classList.toggle('sidebar-collapsed');
-    const isCollapsed = shell.classList.contains('sidebar-collapsed');
-    try {
-      localStorage.setItem('sidebar_collapsed', isCollapsed ? '1' : '0');
-    } catch (e) {}
-
-    // Atualiza icones e tooltips do botao
-    const btn = document.getElementById('btnToggleSidebar');
-    const icon = document.getElementById('iconSidebarToggle');
-    if (icon) {
-      icon.className = isCollapsed ? 'fa-solid fa-bars' : 'fa-solid fa-bars-staggered';
-    }
-    if (btn) {
-      btn.title = isCollapsed ? 'Mostrar menu lateral' : 'Esconder menu lateral';
-    }
-  }
-
-  // Restaura estado retratil imediatamente ao carregar
-  (function() {
-    try {
-      if (localStorage.getItem('sidebar_collapsed') === '1' && window.innerWidth > 900) {
-        document.querySelector('.app-shell')?.classList.add('sidebar-collapsed');
-        const icon = document.getElementById('iconSidebarToggle');
-        if (icon) icon.className = 'fa-solid fa-bars';
-        const btn = document.getElementById('btnToggleSidebar');
-        if (btn) btn.title = 'Mostrar menu lateral';
+    function toggleDesktopSidebar() {
+      if (window.innerWidth <= 900) {
+        toggleSidebar();
+        return;
       }
-    } catch (e) {}
-  })();
+      const shell = document.querySelector('.app-shell');
+      if (!shell) return;
+      shell.classList.toggle('sidebar-collapsed');
+      const isCollapsed = shell.classList.contains('sidebar-collapsed');
+      try {
+        localStorage.setItem('sidebar_collapsed', isCollapsed ? '1' : '0');
+      } catch (e) { }
 
-  function toggleSidebar() {
-    const sidebar = document.getElementById('sidebar');
-    const scrim = document.getElementById('sidebarScrim');
-    if (sidebar) sidebar.classList.toggle('is-open');
-    if (scrim) scrim.style.display = sidebar && sidebar.classList.contains('is-open') ? 'block' : 'none';
-  }
-
-  function closeSidebarOnMobile() {
-    const sidebar = document.getElementById('sidebar');
-    const scrim = document.getElementById('sidebarScrim');
-    if (window.innerWidth <= 900) {
-      if (sidebar) sidebar.classList.remove('is-open');
-      if (scrim) scrim.style.display = 'none';
-    }
-  }
-
-  function openModalNovaOS() {
-    const m = document.getElementById('modalNovaOS');
-    if (m) {
-      m.classList.add('is-open');
-      const now = new Date();
-      const in4h = new Date(now.getTime() + (4 * 60 * 60 * 1000));
-      const pad = n => String(n).padStart(2, '0');
-      const formatDT = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-      
-      const inputInicio = document.getElementById('modalDataInicioPrev');
-      const inputFim = document.getElementById('modalDataFimPrev');
-      if (inputInicio && !inputInicio.value) inputInicio.value = formatDT(now);
-      if (inputFim && !inputFim.value) inputFim.value = formatDT(in4h);
-    }
-  }
-
-  function closeModalNovaOS() {
-    const m = document.getElementById('modalNovaOS');
-    if (m) m.classList.remove('is-open');
-  }
-
-  // CONTROLE GLOBAL DE TELA CHEIA (FULLSCREEN)
-  function toggleFullScreen() {
-    if (!document.fullscreenElement && !document.webkitFullscreenElement && !document.mozFullScreenElement && !document.msFullscreenElement) {
-      if (document.documentElement.requestFullscreen) {
-        document.documentElement.requestFullscreen();
-      } else if (document.documentElement.webkitRequestFullscreen) {
-        document.documentElement.webkitRequestFullscreen();
-      } else if (document.documentElement.mozRequestFullScreen) {
-        document.documentElement.mozRequestFullScreen();
-      } else if (document.documentElement.msRequestFullscreen) {
-        document.documentElement.msRequestFullscreen();
+      // Atualiza icones e tooltips do botao
+      const btn = document.getElementById('btnToggleSidebar');
+      const icon = document.getElementById('iconSidebarToggle');
+      if (icon) {
+        icon.className = isCollapsed ? 'fa-solid fa-bars' : 'fa-solid fa-bars-staggered';
       }
-    } else {
-      if (document.exitFullscreen) {
-        document.exitFullscreen();
-      } else if (document.webkitExitFullscreen) {
-        document.webkitExitFullscreen();
-      } else if (document.mozCancelFullScreen) {
-        document.mozCancelFullScreen();
-      } else if (document.msExitFullscreen) {
-        document.msExitFullscreen();
+      if (btn) {
+        btn.title = isCollapsed ? 'Mostrar menu lateral' : 'Esconder menu lateral';
       }
     }
-  }
 
-  function updateFullscreenIcons() {
-    const isFS = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
-    document.querySelectorAll('.btn-fullscreen i').forEach(icon => {
-      icon.className = isFS ? 'fa-solid fa-compress' : 'fa-solid fa-expand';
-    });
-    document.querySelectorAll('.btn-fullscreen').forEach(btn => {
-      btn.setAttribute('title', isFS ? 'Sair da Tela Cheia (Esc)' : 'Modo Tela Cheia (F11)');
-    });
-  }
+    // Restaura estado retratil imediatamente ao carregar
+    (function () {
+      try {
+        if (localStorage.getItem('sidebar_collapsed') === '1' && window.innerWidth > 900) {
+          document.querySelector('.app-shell')?.classList.add('sidebar-collapsed');
+          const icon = document.getElementById('iconSidebarToggle');
+          if (icon) icon.className = 'fa-solid fa-bars';
+          const btn = document.getElementById('btnToggleSidebar');
+          if (btn) btn.title = 'Mostrar menu lateral';
+        }
+      } catch (e) { }
+    })();
 
-  document.addEventListener('fullscreenchange', updateFullscreenIcons);
-  document.addEventListener('webkitfullscreenchange', updateFullscreenIcons);
-  document.addEventListener('mozfullscreenchange', updateFullscreenIcons);
-  document.addEventListener('MSFullscreenChange', updateFullscreenIcons);
+    function toggleSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const scrim = document.getElementById('sidebarScrim');
+      if (sidebar) sidebar.classList.toggle('is-open');
+      if (scrim) scrim.style.display = sidebar && sidebar.classList.contains('is-open') ? 'block' : 'none';
+    }
 
-  // Registra Service Worker se suportado
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/static/service-worker.js').catch(function() {}); 
-  }
+    function closeSidebarOnMobile() {
+      const sidebar = document.getElementById('sidebar');
+      const scrim = document.getElementById('sidebarScrim');
+      if (window.innerWidth <= 900) {
+        if (sidebar) sidebar.classList.remove('is-open');
+        if (scrim) scrim.style.display = 'none';
+      }
+    }
+
+    function openModalNovaOS() {
+      const m = document.getElementById('modalNovaOS');
+      if (m) {
+        m.classList.add('is-open');
+        const now = new Date();
+        const in4h = new Date(now.getTime() + (4 * 60 * 60 * 1000));
+        const pad = n => String(n).padStart(2, '0');
+        const formatDT = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+        const inputInicio = document.getElementById('modalDataInicioPrev');
+        const inputFim = document.getElementById('modalDataFimPrev');
+        if (inputInicio && !inputInicio.value) inputInicio.value = formatDT(now);
+        if (inputFim && !inputFim.value) inputFim.value = formatDT(in4h);
+      }
+    }
+
+    function closeModalNovaOS() {
+      const m = document.getElementById('modalNovaOS');
+      if (m) m.classList.remove('is-open');
+    }
+
+    // CONTROLE GLOBAL DE TELA CHEIA (FULLSCREEN)
+    function toggleFullScreen() {
+      if (!document.fullscreenElement && !document.webkitFullscreenElement && !document.mozFullScreenElement && !document.msFullscreenElement) {
+        if (document.documentElement.requestFullscreen) {
+          document.documentElement.requestFullscreen();
+        } else if (document.documentElement.webkitRequestFullscreen) {
+          document.documentElement.webkitRequestFullscreen();
+        } else if (document.documentElement.mozRequestFullScreen) {
+          document.documentElement.mozRequestFullScreen();
+        } else if (document.documentElement.msRequestFullscreen) {
+          document.documentElement.msRequestFullscreen();
+        }
+      } else {
+        if (document.exitFullscreen) {
+          document.exitFullscreen();
+        } else if (document.webkitExitFullscreen) {
+          document.webkitExitFullscreen();
+        } else if (document.mozCancelFullScreen) {
+          document.mozCancelFullScreen();
+        } else if (document.msExitFullscreen) {
+          document.msExitFullscreen();
+        }
+      }
+    }
+
+    function updateFullscreenIcons() {
+      const isFS = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
+      document.querySelectorAll('.btn-fullscreen i').forEach(icon => {
+        icon.className = isFS ? 'fa-solid fa-compress' : 'fa-solid fa-expand';
+      });
+      document.querySelectorAll('.btn-fullscreen').forEach(btn => {
+        btn.setAttribute('title', isFS ? 'Sair da Tela Cheia (Esc)' : 'Modo Tela Cheia (F11)');
+      });
+    }
+
+    document.addEventListener('fullscreenchange', updateFullscreenIcons);
+    document.addEventListener('webkitfullscreenchange', updateFullscreenIcons);
+    document.addEventListener('mozfullscreenchange', updateFullscreenIcons);
+    document.addEventListener('MSFullscreenChange', updateFullscreenIcons);
+
+    // Registra Service Worker se suportado
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/static/service-worker.js').catch(function () { });
+    }
   </script>
 
   {% block extra_scripts %}{% endblock %}
