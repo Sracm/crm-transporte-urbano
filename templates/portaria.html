@@ -5,15 +5,15 @@
 
 {% block content %}
 {% with messages = get_flashed_messages(with_categories=true) %}
-  {% if messages %}
-    {% for cat, msg in messages %}
-    <div style="padding: 10px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 8px;
+{% if messages %}
+{% for cat, msg in messages %}
+<div style="padding: 10px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 8px;
       {% if cat == 'danger' %}background: #fef2f2; color: #b91c1c; border: 1px solid #fca5a5;
       {% else %}background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;{% endif %}">
-      <i class="fa-solid fa-circle-check"></i><span>{{ msg }}</span>
-    </div>
-    {% endfor %}
-  {% endif %}
+  <i class="fa-solid fa-circle-check"></i><span>{{ msg }}</span>
+</div>
+{% endfor %}
+{% endif %}
 {% endwith %}
 
 <!-- HEADING DA PÁGINA -->
@@ -32,7 +32,8 @@
 <!-- LIVE BANNER -->
 <div class="demo-banner">
   <span class="demo-label"><span></span> GUARITA 24H</span>
-  <p>Controle de portaria conectado à Manutenção: qualquer avaria assinalada abre automaticamente uma OS preventiva na Oficina.</p>
+  <p>Controle de portaria conectado à Manutenção: qualquer avaria assinalada abre automaticamente uma OS preventiva na
+    Oficina.</p>
   <a href="{{ url_for('chamados_view') }}">
     <i class="fa-solid fa-screwdriver-wrench"></i> Ver Chamados de Oficina
   </a>
@@ -114,13 +115,13 @@
           </td>
           <td>
             {% if m.tipo_movimento == 'Saída Garagem' %}
-              <span class="status-badge in_progress" style="font-weight: 700;">
-                <i class="fa-solid fa-arrow-up-right-from-square"></i> Saída
-              </span>
+            <span class="status-badge in_progress" style="font-weight: 700;">
+              <i class="fa-solid fa-arrow-up-right-from-square"></i> Saída
+            </span>
             {% else %}
-              <span class="status-badge closed" style="font-weight: 700;">
-                <i class="fa-solid fa-arrow-down-left-and-up-right-to-center"></i> Entrada
-              </span>
+            <span class="status-badge closed" style="font-weight: 700;">
+              <i class="fa-solid fa-arrow-down-left-and-up-right-to-center"></i> Entrada
+            </span>
             {% endif %}
           </td>
           <td>
@@ -135,29 +136,31 @@
             <span style="font-weight: 500; color: #0f172a; font-size: 12.5px;">{{ m.motorista_nome }}</span>
           </td>
           <td>
-            <span style="font-family: monospace; font-weight: 600; color: #475569;">{{ m.km_registro|intformat }} km</span>
+            <span style="font-family: monospace; font-weight: 600; color: #475569;">{{ m.km_registro|intformat }}
+              km</span>
           </td>
           <td>
             <span class="status-badge" style="background: #f1f5f9; color: #334155; font-weight: 600;">
-              <i class="fa-solid fa-gas-pump" style="color: var(--primary);"></i> {{ m.nivel_combustivel }}{% if '%' not in (m.nivel_combustivel|string) %}%{% endif %}
+              <i class="fa-solid fa-gas-pump" style="color: var(--primary);"></i> {{ m.nivel_combustivel }}{% if '%' not
+              in (m.nivel_combustivel|string) %}%{% endif %}
             </span>
           </td>
           <td>
             {% if m.avaria_apontada and m.avaria_apontada not in ('Sem avarias', 'Sem avarias visuais') %}
-              <span class="status-badge open" style="color: #b45309; font-weight: 600;">
-                <i class="fa-solid fa-triangle-exclamation"></i> {{ m.avaria_apontada }}
-              </span>
+            <span class="status-badge open" style="color: #b45309; font-weight: 600;">
+              <i class="fa-solid fa-triangle-exclamation"></i> {{ m.avaria_apontada }}
+            </span>
             {% else %}
-              <span style="color: #10b981; font-size: 11.5px; font-weight: 500;">
-                <i class="fa-solid fa-circle-check"></i> Sem avarias
-              </span>
+            <span style="color: #10b981; font-size: 11.5px; font-weight: 500;">
+              <i class="fa-solid fa-circle-check"></i> Sem avarias
+            </span>
             {% endif %}
           </td>
           <td>
             {% if m.status_liberacao == 'Liberado' %}
-              <span class="status-badge closed"><i class="fa-solid fa-check"></i> Liberado</span>
+            <span class="status-badge closed"><i class="fa-solid fa-check"></i> Liberado</span>
             {% else %}
-              <span class="status-badge critical"><i class="fa-solid fa-ban"></i> Retido Oficina</span>
+            <span class="status-badge critical"><i class="fa-solid fa-ban"></i> Retido Oficina</span>
             {% endif %}
           </td>
           <td>
@@ -223,11 +226,14 @@
 
         <div class="form-group">
           <label class="form-label">Checklist de Avarias (Opcional)</label>
-          <input type="text" name="avaria_apontada" class="form-input" placeholder="Ex: Sem avarias visuais ou Lanterna quebrada">
+          <input type="text" name="avaria_apontada" class="form-input"
+            placeholder="Ex: Sem avarias visuais ou Lanterna quebrada">
         </div>
 
-        <div class="form-group" style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 8px 12px;">
-          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 700; color: #92400e;">
+        <div class="form-group"
+          style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 8px 12px;">
+          <label
+            style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; font-weight: 700; color: #92400e;">
             <input type="checkbox" name="abrir_os_automatica" checked>
             <span>Abrir Ordem de Serviço automática na Oficina se houver avaria apontada</span>
           </label>
@@ -237,14 +243,15 @@
           <label class="form-label">Porteiro de Plantão</label>
           <select name="porteiro_nome" class="form-select">
             {% for p in porteiros %}
-              <option value="{{ p.nome }}">{{ p.nome }}</option>
+            <option value="{{ p.nome }}">{{ p.nome }}</option>
             {% endfor %}
             <option value="Guarita Central Plantão">Guarita Central Plantão</option>
           </select>
         </div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn-mobile-badge" style="background:#fff; color:#64748b; border:1px solid #cbd5e1;" onclick="closeModalMov()">Cancelar</button>
+        <button type="button" class="btn-mobile-badge" style="background:#fff; color:#64748b; border:1px solid #cbd5e1;"
+          onclick="closeModalMov()">Cancelar</button>
         <button type="submit" class="btn-primary">Salvar Registro</button>
       </div>
     </form>

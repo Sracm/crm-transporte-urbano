@@ -5,15 +5,16 @@
 
 {% block content %}
 {% with messages = get_flashed_messages(with_categories=true) %}
-  {% if messages %}
-    {% for cat, msg in messages %}
-    <div style="padding: 10px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 8px;
+{% if messages %}
+{% for cat, msg in messages %}
+<div style="padding: 10px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 8px;
       {% if cat == 'danger' %}background: #fef2f2; color: #b91c1c; border: 1px solid #fca5a5;
       {% else %}background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;{% endif %}">
-      <i class="fa-solid {% if cat == 'danger' %}fa-triangle-exclamation{% else %}fa-circle-check{% endif %}"></i><span>{{ msg }}</span>
-    </div>
-    {% endfor %}
-  {% endif %}
+  <i class="fa-solid {% if cat == 'danger' %}fa-triangle-exclamation{% else %}fa-circle-check{% endif %}"></i><span>{{
+    msg }}</span>
+</div>
+{% endfor %}
+{% endif %}
 {% endwith %}
 
 <!-- HEADING DA PÁGINA -->
@@ -21,36 +22,45 @@
   <div>
     <div class="eyebrow">QUADRO DE PESSOAL, HABILITAÇÃO &amp; CONFORMIDADE LEGAL</div>
     <h1>Colaboradores ({{ kpis_colab.ativos }} Ativos / {{ kpis_colab.total }} Total)</h1>
-    <p>Gestão completa (cadastrar, editar e ativar/inativar) com controle integrado de vencimento de CNH D/E, Exame Toxicológico e Curso de Transporte Coletivo (Res. 789).</p>
+    <p>Gestão completa (cadastrar, editar e ativar/inativar) com controle integrado de vencimento de CNH D/E, Exame
+      Toxicológico e Curso de Transporte Coletivo (Res. 789).</p>
   </div>
 
   <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-    <a href="/compliance" style="background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; padding: 7px 12px; border-radius: 7px; font-size: 12px; font-weight: 700; text-decoration: none;">
+    <a href="/compliance"
+      style="background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; padding: 7px 12px; border-radius: 7px; font-size: 12px; font-weight: 700; text-decoration: none;">
       <i class="fa-solid fa-scale-balanced"></i> Compliance &amp; Multas
     </a>
     <button class="btn-primary" onclick="document.getElementById('modalNovoColab').classList.add('is-open')">
       <i class="fa-solid fa-user-plus"></i> Novo Colaborador
     </button>
-    <select class="form-select" style="width: auto; padding: 7px 12px; font-size: 12px;" onchange="aplicarFiltrosUrl(this.value, '{{ filtro_sel }}')">
-      <option value="Todos" {% if dept_sel == 'Todos' %}selected{% endif %}>Todos os Departamentos</option>
+    <select class="form-select" style="width: auto; padding: 7px 12px; font-size: 12px;"
+      onchange="aplicarFiltrosUrl(this.value, '{{ filtro_sel }}')">
+      <option value="Todos" {% if dept_sel=='Todos' %}selected{% endif %}>Todos os Departamentos</option>
       {% for d in lista_depts %}
-      <option value="{{ d }}" {% if dept_sel == d %}selected{% endif %}>{{ d }}</option>
+      <option value="{{ d }}" {% if dept_sel==d %}selected{% endif %}>{{ d }}</option>
       {% endfor %}
     </select>
-    <select class="form-select" style="width: auto; padding: 7px 12px; font-size: 12px;" onchange="aplicarFiltrosUrl('{{ dept_sel }}', this.value)">
-      <option value="Todos" {% if filtro_sel == 'Todos' %}selected{% endif %}>Todos Status / Docs</option>
-      <option value="Ativos" {% if filtro_sel == 'Ativos' %}selected{% endif %}>Somente Ativos</option>
-      <option value="Inativos" {% if filtro_sel == 'Inativos' %}selected{% endif %}>Somente Inativos</option>
-      <option value="Alertas" {% if filtro_sel == 'Alertas' %}selected{% endif %}>CNH / Tox / Curso Vencido ou &le;30d</option>
+    <select class="form-select" style="width: auto; padding: 7px 12px; font-size: 12px;"
+      onchange="aplicarFiltrosUrl('{{ dept_sel }}', this.value)">
+      <option value="Todos" {% if filtro_sel=='Todos' %}selected{% endif %}>Todos Status / Docs</option>
+      <option value="Ativos" {% if filtro_sel=='Ativos' %}selected{% endif %}>Somente Ativos</option>
+      <option value="Inativos" {% if filtro_sel=='Inativos' %}selected{% endif %}>Somente Inativos</option>
+      <option value="Alertas" {% if filtro_sel=='Alertas' %}selected{% endif %}>CNH / Tox / Curso Vencido ou &le;30d
+      </option>
     </select>
   </div>
 </div>
 
 {% if kpis_colab.docs_vencidos > 0 or kpis_colab.docs_alerta > 0 %}
-<div style="background: #fef2f2; border: 1px solid #fca5a5; border-left: 5px solid #dc2626; border-radius: 10px; padding: 11px 16px; margin-bottom: 16px; color: #991b1b; font-size: 12.5px;">
+<div
+  style="background: #fef2f2; border: 1px solid #fca5a5; border-left: 5px solid #dc2626; border-radius: 10px; padding: 11px 16px; margin-bottom: 16px; color: #991b1b; font-size: 12.5px;">
   <strong><i class="fa-solid fa-id-card-clip"></i> SEMÁFORO DE CONDUTORES:</strong>
-  Foram detectados <strong>{{ kpis_colab.docs_vencidos }} documento(s) vencido(s)</strong> e <strong>{{ kpis_colab.docs_alerta }} vencendo em &le; 30 dias</strong> (CNH D/E, Toxicológico ou Curso Coletivo Res. 789).
-  <a href="/colaboradores?dept={{ dept_sel }}&filtro=Alertas" style="color: #991b1b; font-weight: 800; text-decoration: underline; margin-left: 6px;">Filtrar pendências &rarr;</a>
+  Foram detectados <strong>{{ kpis_colab.docs_vencidos }} documento(s) vencido(s)</strong> e <strong>{{
+    kpis_colab.docs_alerta }} vencendo em &le; 30 dias</strong> (CNH D/E, Toxicológico ou Curso Coletivo Res. 789).
+  <a href="/colaboradores?dept={{ dept_sel }}&filtro=Alertas"
+    style="color: #991b1b; font-weight: 800; text-decoration: underline; margin-left: 6px;">Filtrar pendências
+    &rarr;</a>
 </div>
 {% endif %}
 
@@ -88,7 +98,8 @@
       <span>CNH / Tox / Curso 789</span>
       <span class="metric-icon" style="background: #fef2f2; color: #dc2626;"><i class="fa-solid fa-id-card"></i></span>
     </div>
-    <strong style="color: {% if kpis_colab.docs_vencidos > 0 %}#dc2626{% elif kpis_colab.docs_alerta > 0 %}#d97706{% else %}#059669{% endif %};">
+    <strong
+      style="color: {% if kpis_colab.docs_vencidos > 0 %}#dc2626{% elif kpis_colab.docs_alerta > 0 %}#d97706{% else %}#059669{% endif %};">
       {{ kpis_colab.docs_vencidos }} Venc. &middot; {{ kpis_colab.docs_alerta }} &le;30d
     </strong>
     <p>Monitoramento obrigatório de habilitação</p>
@@ -100,7 +111,8 @@
   <div class="panel-heading">
     <div>
       <h2>Diretório de Colaboradores &amp; Vencimentos Obrigatórios</h2>
-      <p>Edite dados cadastrais, atualize datas de CNH D/E, Toxicológico e Curso Coletivo ou inative colaboradores diretamente.</p>
+      <p>Edite dados cadastrais, atualize datas de CNH D/E, Toxicológico e Curso Coletivo ou inative colaboradores
+        diretamente.</p>
     </div>
     <div class="search-field" style="max-width: 260px;">
       <i class="fa-solid fa-magnifying-glass"></i>
@@ -124,7 +136,8 @@
       </thead>
       <tbody>
         {% for c in colaboradores %}
-        <tr {% if c.status != 'Ativo' %}style="opacity: 0.65; background: #f8fafc;"{% elif c.tem_vencido %}style="background: #fff5f5;"{% elif c.tem_alerta %}style="background: #fffbeb;"{% endif %}>
+        <tr {% if c.status !='Ativo' %}style="opacity: 0.65; background: #f8fafc;" {% elif c.tem_vencido
+          %}style="background: #fff5f5;" {% elif c.tem_alerta %}style="background: #fffbeb;" {% endif %}>
           <td>
             <div style="display: flex; align-items: center; gap: 10px;">
               <div class="top-avatar" style="width: 30px; height: 30px; font-size: 11px; flex-shrink: 0;">
@@ -137,7 +150,8 @@
             </div>
           </td>
           <td>
-            <span style="font-weight: 700; color: #334155; font-size: 11.5px; display: block;">{{ c.departamento }}</span>
+            <span style="font-weight: 700; color: #334155; font-size: 11.5px; display: block;">{{ c.departamento
+              }}</span>
             <span style="color: #64748b; font-size: 11px;">{{ c.cargo }}</span>
           </td>
           <td>
@@ -146,56 +160,56 @@
           </td>
           <td>
             {% if c.cnh_info.estado == 'vencido' %}
-              <span class="status-badge critical" style="font-size: 10.5px; font-weight: 800;" title="Vencida">Cat. {{ c.cnh_categoria or 'D' }} &middot; {{ c.cnh_vencimento }}</span>
+            <span class="status-badge critical" style="font-size: 10.5px; font-weight: 800;" title="Vencida">Cat. {{
+              c.cnh_categoria or 'D' }} &middot; {{ c.cnh_vencimento }}</span>
             {% elif c.cnh_info.estado == 'alerta' %}
-              <span class="status-badge open" style="font-size: 10.5px; font-weight: 700;" title="Vence em breve">Cat. {{ c.cnh_categoria or 'D' }} &middot; {{ c.cnh_vencimento }}</span>
+            <span class="status-badge open" style="font-size: 10.5px; font-weight: 700;" title="Vence em breve">Cat. {{
+              c.cnh_categoria or 'D' }} &middot; {{ c.cnh_vencimento }}</span>
             {% elif c.cnh_info.estado == 'ok' %}
-              <span class="status-badge closed" style="font-size: 10.5px;">Cat. {{ c.cnh_categoria or 'D' }} &middot; {{ c.cnh_vencimento }}</span>
+            <span class="status-badge closed" style="font-size: 10.5px;">Cat. {{ c.cnh_categoria or 'D' }} &middot; {{
+              c.cnh_vencimento }}</span>
             {% else %}
-              <span style="font-size: 11px; color: #94a3b8;">N/A</span>
+            <span style="font-size: 11px; color: #94a3b8;">N/A</span>
             {% endif %}
           </td>
           <td>
             {% if c.tox_info.estado == 'vencido' %}
-              <span class="status-badge critical" style="font-size: 10.5px; font-weight: 800;">{{ c.toxicologico_vencimento }}</span>
+            <span class="status-badge critical" style="font-size: 10.5px; font-weight: 800;">{{
+              c.toxicologico_vencimento }}</span>
             {% elif c.tox_info.estado == 'alerta' %}
-              <span class="status-badge open" style="font-size: 10.5px; font-weight: 700;">{{ c.toxicologico_vencimento }}</span>
+            <span class="status-badge open" style="font-size: 10.5px; font-weight: 700;">{{ c.toxicologico_vencimento
+              }}</span>
             {% elif c.tox_info.estado == 'ok' %}
-              <span class="status-badge closed" style="font-size: 10.5px;">{{ c.toxicologico_vencimento }}</span>
+            <span class="status-badge closed" style="font-size: 10.5px;">{{ c.toxicologico_vencimento }}</span>
             {% else %}
-              <span style="font-size: 11px; color: #94a3b8;">N/A</span>
+            <span style="font-size: 11px; color: #94a3b8;">N/A</span>
             {% endif %}
           </td>
           <td>
             {% if c.cur_info.estado == 'vencido' %}
-              <span class="status-badge critical" style="font-size: 10.5px; font-weight: 800;">{{ c.curso_coletivo_vencimento }}</span>
+            <span class="status-badge critical" style="font-size: 10.5px; font-weight: 800;">{{
+              c.curso_coletivo_vencimento }}</span>
             {% elif c.cur_info.estado == 'alerta' %}
-              <span class="status-badge open" style="font-size: 10.5px; font-weight: 700;">{{ c.curso_coletivo_vencimento }}</span>
+            <span class="status-badge open" style="font-size: 10.5px; font-weight: 700;">{{ c.curso_coletivo_vencimento
+              }}</span>
             {% elif c.cur_info.estado == 'ok' %}
-              <span class="status-badge closed" style="font-size: 10.5px;">{{ c.curso_coletivo_vencimento }}</span>
+            <span class="status-badge closed" style="font-size: 10.5px;">{{ c.curso_coletivo_vencimento }}</span>
             {% else %}
-              <span style="font-size: 11px; color: #94a3b8;">N/A</span>
+            <span style="font-size: 11px; color: #94a3b8;">N/A</span>
             {% endif %}
           </td>
           <td>
             <span class="status-badge {% if c.status == 'Ativo' %}closed{% else %}critical{% endif %}">
-              <i class="fa-solid {% if c.status == 'Ativo' %}fa-check{% else %}fa-ban{% endif %}" style="font-size: 8px;"></i> {{ c.status }}
+              <i class="fa-solid {% if c.status == 'Ativo' %}fa-check{% else %}fa-ban{% endif %}"
+                style="font-size: 8px;"></i> {{ c.status }}
             </span>
           </td>
           <td style="text-align: right; white-space: nowrap;">
-            <button type="button"
-              onclick="abrirModalEditarColab(this)"
-              data-id="{{ c.id }}"
-              data-matricula="{{ c.matricula }}"
-              data-nome="{{ c.nome }}"
-              data-departamento="{{ c.departamento }}"
-              data-cargo="{{ c.cargo }}"
-              data-email="{{ c.email }}"
-              data-telefone="{{ c.telefone or '' }}"
-              data-status="{{ c.status }}"
-              data-cnh-cat="{{ c.cnh_categoria or '' }}"
-              data-cnh-venc="{{ c.cnh_vencimento or '' }}"
-              data-tox-venc="{{ c.toxicologico_vencimento or '' }}"
+            <button type="button" onclick="abrirModalEditarColab(this)" data-id="{{ c.id }}"
+              data-matricula="{{ c.matricula }}" data-nome="{{ c.nome }}" data-departamento="{{ c.departamento }}"
+              data-cargo="{{ c.cargo }}" data-email="{{ c.email }}" data-telefone="{{ c.telefone or '' }}"
+              data-status="{{ c.status }}" data-cnh-cat="{{ c.cnh_categoria or '' }}"
+              data-cnh-venc="{{ c.cnh_vencimento or '' }}" data-tox-venc="{{ c.toxicologico_vencimento or '' }}"
               data-cur-venc="{{ c.curso_coletivo_vencimento or '' }}"
               style="background: #0284c7; color: #fff; border: none; padding: 5px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; margin-right: 4px;"
               title="Editar cadastro e vencimentos">
@@ -224,7 +238,8 @@
   <div class="modal-box" style="max-width: 600px;">
     <div class="modal-header">
       <h3><i class="fa-solid fa-user-plus" style="color: var(--primary);"></i> Cadastrar Novo Colaborador</h3>
-      <button style="font-size: 20px; color: #94a3b8; border: none; background: none; cursor: pointer;" onclick="document.getElementById('modalNovoColab').classList.remove('is-open')">&times;</button>
+      <button style="font-size: 20px; color: #94a3b8; border: none; background: none; cursor: pointer;"
+        onclick="document.getElementById('modalNovoColab').classList.remove('is-open')">&times;</button>
     </div>
     <form action="/colaboradores/novo" method="POST">
       <div class="modal-body" style="padding: 18px;">
@@ -268,7 +283,8 @@
           </div>
         </div>
         <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px;">
-          <div style="font-size: 11px; font-weight: 800; color: #0284c7; text-transform: uppercase; margin-bottom: 8px;">
+          <div
+            style="font-size: 11px; font-weight: 800; color: #0284c7; text-transform: uppercase; margin-bottom: 8px;">
             <i class="fa-solid fa-id-card"></i> Documentação Obrigatória de Condutores (Opcional p/ Adm)
           </div>
           <div style="display: grid; grid-template-columns: 0.7fr 1fr 1fr 1fr; gap: 8px;">
@@ -281,14 +297,18 @@
                 <option value="B">Cat. B</option>
               </select>
             </div>
-            <div><label class="form-label">Venc. CNH</label><input type="date" name="cnh_vencimento" class="form-input"></div>
-            <div><label class="form-label">Toxicológico</label><input type="date" name="toxicologico_vencimento" class="form-input"></div>
-            <div><label class="form-label">Curso Res. 789</label><input type="date" name="curso_coletivo_vencimento" class="form-input"></div>
+            <div><label class="form-label">Venc. CNH</label><input type="date" name="cnh_vencimento" class="form-input">
+            </div>
+            <div><label class="form-label">Toxicológico</label><input type="date" name="toxicologico_vencimento"
+                class="form-input"></div>
+            <div><label class="form-label">Curso Res. 789</label><input type="date" name="curso_coletivo_vencimento"
+                class="form-input"></div>
           </div>
         </div>
       </div>
       <div class="modal-footer" style="padding: 12px 18px; display: flex; justify-content: flex-end; gap: 8px;">
-        <button type="button" class="btn-limpar-filtros" onclick="document.getElementById('modalNovoColab').classList.remove('is-open')">Cancelar</button>
+        <button type="button" class="btn-limpar-filtros"
+          onclick="document.getElementById('modalNovoColab').classList.remove('is-open')">Cancelar</button>
         <button type="submit" class="btn-primary">Salvar Colaborador</button>
       </div>
     </form>
@@ -300,13 +320,16 @@
   <div class="modal-box" style="max-width: 600px;">
     <div class="modal-header">
       <h3><i class="fa-solid fa-user-pen" style="color: var(--primary);"></i> Editar Colaborador &amp; Documentos</h3>
-      <button style="font-size: 20px; color: #94a3b8; border: none; background: none; cursor: pointer;" onclick="document.getElementById('modalEditarColab').classList.remove('is-open')">&times;</button>
+      <button style="font-size: 20px; color: #94a3b8; border: none; background: none; cursor: pointer;"
+        onclick="document.getElementById('modalEditarColab').classList.remove('is-open')">&times;</button>
     </div>
     <form id="formEditarColab" method="POST">
       <div class="modal-body" style="padding: 18px;">
         <div style="display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 10px; margin-bottom: 12px;">
-          <div><label class="form-label">Matrícula *</label><input type="text" name="matricula" id="edMatricula" class="form-input" required></div>
-          <div><label class="form-label">Nome Completo *</label><input type="text" name="nome" id="edNome" class="form-input" required></div>
+          <div><label class="form-label">Matrícula *</label><input type="text" name="matricula" id="edMatricula"
+              class="form-input" required></div>
+          <div><label class="form-label">Nome Completo *</label><input type="text" name="nome" id="edNome"
+              class="form-input" required></div>
           <div>
             <label class="form-label">Status</label>
             <select name="status" id="edStatus" class="form-select">
@@ -326,11 +349,14 @@
           </div>
         </div>
         <div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 12px; margin-bottom: 14px;">
-          <div><label class="form-label">E-mail *</label><input type="email" name="email" id="edEmail" class="form-input" required></div>
-          <div><label class="form-label">Telefone</label><input type="text" name="telefone" id="edTelefone" class="form-input"></div>
+          <div><label class="form-label">E-mail *</label><input type="email" name="email" id="edEmail"
+              class="form-input" required></div>
+          <div><label class="form-label">Telefone</label><input type="text" name="telefone" id="edTelefone"
+              class="form-input"></div>
         </div>
         <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px;">
-          <div style="font-size: 11px; font-weight: 800; color: #0284c7; text-transform: uppercase; margin-bottom: 8px;">
+          <div
+            style="font-size: 11px; font-weight: 800; color: #0284c7; text-transform: uppercase; margin-bottom: 8px;">
             <i class="fa-solid fa-id-card"></i> Vencimentos Legais (CNH D/E, Toxicológico &amp; Curso Coletivo Res. 789)
           </div>
           <div style="display: grid; grid-template-columns: 0.7fr 1fr 1fr 1fr; gap: 8px;">
@@ -343,14 +369,18 @@
                 <option value="B">Cat. B</option>
               </select>
             </div>
-            <div><label class="form-label">Venc. CNH</label><input type="date" name="cnh_vencimento" id="edCnhVenc" class="form-input"></div>
-            <div><label class="form-label">Toxicológico</label><input type="date" name="toxicologico_vencimento" id="edToxVenc" class="form-input"></div>
-            <div><label class="form-label">Curso Res. 789</label><input type="date" name="curso_coletivo_vencimento" id="edCurVenc" class="form-input"></div>
+            <div><label class="form-label">Venc. CNH</label><input type="date" name="cnh_vencimento" id="edCnhVenc"
+                class="form-input"></div>
+            <div><label class="form-label">Toxicológico</label><input type="date" name="toxicologico_vencimento"
+                id="edToxVenc" class="form-input"></div>
+            <div><label class="form-label">Curso Res. 789</label><input type="date" name="curso_coletivo_vencimento"
+                id="edCurVenc" class="form-input"></div>
           </div>
         </div>
       </div>
       <div class="modal-footer" style="padding: 12px 18px; display: flex; justify-content: flex-end; gap: 8px;">
-        <button type="button" class="btn-limpar-filtros" onclick="document.getElementById('modalEditarColab').classList.remove('is-open')">Cancelar</button>
+        <button type="button" class="btn-limpar-filtros"
+          onclick="document.getElementById('modalEditarColab').classList.remove('is-open')">Cancelar</button>
         <button type="submit" class="btn-primary">Salvar Alterações</button>
       </div>
     </form>
